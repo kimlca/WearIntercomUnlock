@@ -140,7 +140,8 @@ internal fun WatchInstallScreen(viewModel: WatchInstallViewModel = viewModel()) 
                     enabled = !state.busy,
                     // Wide spacing reads well for digits, but would stretch the placeholder.
                     textStyle = TextStyle(fontSize = 22.sp, letterSpacing = if (code.isEmpty()) 0.em else 0.2.em),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    // Plain number field, not a password field: otherwise password managers offer to save the code.
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(

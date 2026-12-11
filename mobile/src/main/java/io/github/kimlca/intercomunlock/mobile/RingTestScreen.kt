@@ -40,6 +40,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -101,12 +104,12 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
                             label = { Text("Ring-E-Mail") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
                         )
                         OutlinedSecureTextField(
                             state = password,
                             label = { Text("Passwort") },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
                         )
                         Button(
                             onClick = { viewModel.login(email, password.text.toString()) },
@@ -123,8 +126,9 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
                             onValueChange = { code = it },
                             label = { Text("2FA-Code") },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            // A one-time code, not a password: no "save password" offer from password managers.
+                            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.SmsOtpCode },
                         )
                         Button(
                             onClick = {

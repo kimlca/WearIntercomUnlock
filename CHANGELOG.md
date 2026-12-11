@@ -2,6 +2,11 @@
 
 ## [Unveröffentlicht]
 
+- Behoben: Bitwarden und andere Passwortmanager boten an, den 2FA-Code und den
+  Kopplungscode der Uhr als Passwort zu speichern. Die Codefelder sind jetzt normale
+  Zahlenfelder; das 2FA-Feld ist als SMS-Einmalcode gekennzeichnet (Code-Vorschlag aus der
+  SMS), E-Mail und Passwort als Ring-Login.
+
 ## [0.2.1]
 
 - Behoben: Das Handy fand die Uhr nicht („Keine Uhr erreichbar“). Beim Verkleinern der
