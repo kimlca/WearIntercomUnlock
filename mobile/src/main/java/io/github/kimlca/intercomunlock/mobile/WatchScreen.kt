@@ -90,7 +90,7 @@ fun WatchScreen(
                         Text("Status aktualisieren")
                     }
                     OutlinedButton(onClick = onOpenInstaller, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (state.watchNode == null) "Uhr-App installieren (per WLAN)" else "Uhr-App aktualisieren (per WLAN)")
+                        Text(if (state.watchNode == null) "Uhr per WLAN einrichten" else "Uhr-App per WLAN aktualisieren")
                     }
                 }
             }

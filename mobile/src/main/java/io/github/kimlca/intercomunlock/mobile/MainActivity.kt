@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Screen.INSTALL -> {
                         BackHandler(onBack = back)
-                        WatchInstallScreen(onBack = back)
+                        WatchInstallScreen()
                     }
                 }
             }
