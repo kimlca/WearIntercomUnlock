@@ -176,8 +176,9 @@ Der Nutzer hat **keinen PC**. Er testet ausschließlich mit Handy und Uhr. Darau
 ## Vorgeschlagene Reihenfolge
 
 1. ✅ `RingClient` + Debug-Screen in der Handy-App (Ring-Test): Login inkl. 2FA, Geräteliste, Refresh, Unlock, Diagnosebericht
-2. ✅ (0.2.0, Hardwaretest offen) `:wear`: Token-Speicher (Keystore + DataStore), Mutex-Refresh, Unlock-Activity
-3. ✅ (0.2.0, Hardwaretest offen) `:mobile`: Login-UI, Intercom-Auswahl, Kopplung per MessageClient inkl. Ack
-   - ✅ Installation der Uhr-APK vom Handy per ADB (aus GalaxyTimerSync übernommen, Hardwaretest offen)
+2. ✅ `:wear`: Token-Speicher (Keystore + DataStore), Mutex-Refresh, Unlock-Activity
+3. ✅ `:mobile`: Login-UI, Intercom-Auswahl, Kopplung per MessageClient inkl. Ack
+   - ✅ Installation der Uhr-APK vom Handy per ADB (aus GalaxyTimerSync übernommen)
+   - Auf Hardware bestätigt (2026-12-11, Handy 0.2.1, Uhr 0.2.0, Galaxy Watch Ultra 2 SM-L715F, Android 17): ADB-Kopplung und -Installation, Kopplung mit Ack in 0,8 s, Öffnen von der Uhr über WLAN (Ring-Antwort 1,8 s, `result.code=0`), Uhr-Bericht ans Handy. Offen: Refresh auf der Uhr nach Ablauf des Access-Tokens im Alltag, Öffnen über LTE und über das Handy (Bluetooth).
 4. Tile + Komplikation
 5. WorkManager-Refresh, Status-Sync, Re-Pairing-Flow
