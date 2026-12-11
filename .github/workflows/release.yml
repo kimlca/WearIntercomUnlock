@@ -1,0 +1,138 @@
+name: Release
+
+# Publishes a GitHub release with the signed APK(s).
+# Trigger: a push to main that changes .release-request.json (see docs/ENTWICKLUNG.md).
+# Needs the repository secrets SIGNING_KEY_BASE64 and SIGNING_PASSWORD.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".release-request.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build signed APKs and publish release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read release request
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ENABLED="$(jq -r '.enabled // false' .release-request.json)"
+          if [ "$ENABLED" != "true" ]; then
+            echo "::notice::Release request is disabled; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          VERSION="$(jq -r '.version // empty' .release-request.json)"
+          PRERELEASE="$(jq -r '.prerelease // false' .release-request.json)"
+          test -n "$VERSION" || { echo "::error::Missing version in .release-request.json"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || { echo "::error::Invalid version: $VERSION"; exit 1; }
+
+          GRADLE_VERSION="$(grep -E '^intercom\.versionName=' gradle.properties | cut -d '=' -f2 | tr -d '[:space:]')"
+          test "$VERSION" = "$GRADLE_VERSION" || {
+            echo "::error::Requested version $VERSION does not match intercom.versionName=$GRADLE_VERSION in gradle.properties"
+            exit 1
+          }
+
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::Release v$VERSION already exists; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 21
+        if: steps.request.outputs.skip != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        if: steps.request.outputs.skip != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.2 build-tools;36.0.0"
+
+      - name: Set up Gradle
+        if: steps.request.outputs.skip != 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        if: steps.request.outputs.skip != 'true'
+        run: ./gradlew --no-daemon :shared:test
+
+      - name: Restore signing keystore
+        if: steps.request.outputs.skip != 'true'
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          test -n "$SIGNING_KEY_BASE64" || { echo "::error::Missing GitHub secret SIGNING_KEY_BASE64"; exit 1; }
+          mkdir -p signing
+          echo "$SIGNING_KEY_BASE64" | tr -d '[:space:]' | base64 --decode > signing/release.jks
+          test -s signing/release.jks
+
+      - name: Build signed release APKs
+        if: steps.request.outputs.skip != 'true'
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          test -n "$SIGNING_PASSWORD" || { echo "::error::Missing GitHub secret SIGNING_PASSWORD"; exit 1; }
+          ./gradlew --no-daemon :mobile:assembleRelease
+
+      - name: Verify APK signatures
+        if: steps.request.outputs.skip != 'true'
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER" || { echo "::error::Android SDK apksigner not found"; exit 1; }
+          APK=mobile/build/outputs/apk/release/mobile-release.apk
+          test -f "$APK" || { echo "::error::Signed APK $APK missing (unsigned build?)"; exit 1; }
+          "$APKSIGNER" verify --print-certs "$APK"
+
+      - name: Prepare release assets and notes
+        if: steps.request.outputs.skip != 'true'
+        run: |
+          VERSION="${{ steps.request.outputs.version }}"
+          cp mobile/build/outputs/apk/release/mobile-release.apk "phone-$VERSION.apk"
+          # Release notes: the matching "## [VERSION]" section of CHANGELOG.md.
+          awk -v version="$VERSION" '
+            $0 ~ "^## \\[" version "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md || true
+          if [ ! -s release-notes.md ]; then
+            echo "Automatisch erstellter Intercom Unlock Release." > release-notes.md
+          fi
+          printf '\n---\nHandy-App: `phone-%s.apk`\n' "$VERSION" >> release-notes.md
+
+      - name: Create GitHub release
+        if: steps.request.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${{ steps.request.outputs.version }}"
+          FLAGS="--latest"
+          if [ "${{ steps.request.outputs.prerelease }}" = "true" ]; then FLAGS="--prerelease"; fi
+          gh release create "v$VERSION" "phone-$VERSION.apk" \
+            --title "Intercom Unlock v$VERSION" \
+            --notes-file release-notes.md \
+            --target "$GITHUB_SHA" \
+            $FLAGS

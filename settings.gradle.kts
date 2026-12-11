@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "WearIntercomUnlock"
 
 include(":shared")
-include(":ringcli")
+include(":mobile")

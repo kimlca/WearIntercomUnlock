@@ -6,7 +6,7 @@ Private Android-App, mit der sich ein **Ring Intercom** per **Galaxy Watch (Wear
 
 - **Uhr:** App öffnen → Tür wird sofort entriegelt → Haptik-Feedback → App schließt sich. Dazu eine **Tile** und eine **Komplikation** mit derselben Aktion.
 - **Uhr funktioniert autark:** ohne gekoppeltes Handy, über WLAN oder LTE.
-- **Handy:** nur Einrichtung und Verwaltung. Das Handy entriegelt **nicht** selbst (dafür gibt es die Ring-App) und speichert **kein** Ring-Token.
+- **Handy:** nur Einrichtung und Verwaltung. Das Handy entriegelt **nicht** selbst (dafür gibt es die Ring-App) und speichert **kein** Ring-Token. Einzige Ausnahme ist der Öffnen-Test im Diagnose-Bildschirm „Ring-Test“: Er hält Tokens nur im Speicher und dient nur zur Fehlersuche.
 - Kein Server, kein Home Assistant, keine Cloud außer Ring selbst.
 
 ## Nicht-Ziele
@@ -21,10 +21,9 @@ Gradle-Projekt mit drei Modulen:
 
 | Modul     | Inhalt |
 |-----------|--------|
-| `:shared` | Reines Kotlin/JVM-Modul: `RingClient` (zustandslos), Data-Layer-Pfade, Payload-Modelle (kotlinx.serialization), Konstanten |
-| `:mobile` | Handy-App: Login inkl. 2FA, Intercom-Auswahl, Kopplung, Statusanzeige |
-| `:wear`   | Uhr-App: Unlock-Activity, Tile, Komplikation, Token-Verwaltung (Speicher, Mutex, Refresh-Regeln) |
-| `:ringcli`| Debug-Werkzeug (JVM-Konsole) zum Testen von `RingClient` gegen die echte API, hält nichts persistent |
+| `:shared` | Reines Kotlin/JVM-Modul: `RingClient` (zustandslos), Diagnose (`DiagnosticLog`, `DiagnosticReport`), Data-Layer-Pfade, Payload-Modelle (kotlinx.serialization), Konstanten |
+| `:mobile` | Handy-App: Ring-Test (Diagnose), später Login inkl. 2FA, Intercom-Auswahl, Kopplung, Statusanzeige |
+| `:wear`   | Uhr-App (noch nicht angelegt): Unlock-Activity, Tile, Komplikation, Token-Verwaltung (Speicher, Mutex, Refresh-Regeln) |
 
 `RingClient` liegt in `:shared`, weil das Handy Login und Geräteliste braucht und die Uhr Refresh und Unlock. Er speichert und erneuert selbst keine Tokens.
 
@@ -134,9 +133,33 @@ Bei `needsRepairing` zeigt die Uhr beim Öffnen statt der Haptik einen kurzen Hi
 
 Ist das Intercom in Ring auf **Ring-to-Open** eingestellt, öffnet es nur während eines aktiven Anrufs vom Hauseingang. Direktes Entriegeln funktioniert nur im Modus **Direct Unlock**.
 
+## Entwicklung, Test und Release (wichtig)
+
+Der Nutzer hat **keinen PC**. Er testet ausschließlich mit Handy und Uhr. Daraus folgt:
+
+- **Keine Konsolen-Werkzeuge** als Testweg. Was gegen echte Hardware oder die echte Ring-API getestet werden muss, bekommt einen Diagnose-Bildschirm in der App.
+- **Jede App hat einen Diagnosebericht** (`DiagnosticReport` in `:shared`), den der Nutzer per „Bericht kopieren“ in die Zwischenablage legt und zurückschickt. Er ist die Debug-Grundlage. Der Bericht enthält nie Tokens, Passwörter oder 2FA-Codes; bekannte Geheimnisse werden zusätzlich geschwärzt. Ereignisse sind Zustandsänderungen und HTTP-Aufrufe (Methode, Pfad, Status, Dauer, Ring-`error`), keine Header oder Bodies.
+- **Installation über GitHub-Releases.** Das Repo ist privat und hat keinen In-App-Updater. Der Nutzer lädt `phone-x.y.z.apk` am Handy aus dem Release herunter (GitHub-App bzw. Browser, angemeldet). Die Uhr-APK braucht für die Erstinstallation ADB (z. B. per Handy-App über WLAN-Debugging).
+- Lokal im Container kann gebaut und auf der JVM getestet werden; ein Emulator steht nicht zur Verfügung (kein KVM).
+
+### Release
+
+1. `intercom.versionCode` (+1) und `intercom.versionName` in `gradle.properties` erhöhen.
+2. `CHANGELOG.md`: `## [Unveröffentlicht]` in `## [x.y.z]` umbenennen, neuen leeren Abschnitt anlegen. Der Abschnitt wird zur Release-Notiz.
+3. `.release-request.json` setzen (`enabled`, `version`, `prerelease`, eindeutige `request_id`).
+4. Merge nach `main` → `.github/workflows/release.yml` baut, signiert, prüft mit `apksigner` und veröffentlicht `phone-x.y.z.apk` als Release `vx.y.z`.
+
+`verify.yml` läuft bei jedem Push ohne Secrets (Tests + unsignierter Release-Build).
+
+### Signatur
+
+- EC-Schlüssel (P-256) in `signing/release.jks`, Alias `release`, Store- und Key-Passwort identisch. `signing/` ist in `.gitignore` und darf nie eingecheckt werden.
+- Repository-Secrets: `SIGNING_KEY_BASE64` (Keystore als Base64) und `SIGNING_PASSWORD`. Eine Kopie beider Werte hat der Nutzer.
+- **Der Schlüssel darf sich nie ändern.** Android installiert Updates nur mit derselben Signatur, und der Data Layer verbindet nur gleich signierte Apps. Bei Verlust: beide Apps deinstallieren, neu installieren, neu koppeln.
+
 ## Vorgeschlagene Reihenfolge
 
-1. `RingClient` + kleiner JVM-Test bzw. Debug-Screen: Login inkl. 2FA, Geräteliste, Unlock
+1. ✅ `RingClient` + Debug-Screen in der Handy-App (Ring-Test): Login inkl. 2FA, Geräteliste, Refresh, Unlock, Diagnosebericht
 2. `:wear`: Token-Speicher (Keystore + DataStore), Mutex-Refresh, Unlock-Activity
 3. `:mobile`: Login-UI, Intercom-Auswahl, Kopplung per MessageClient inkl. Ack
 4. Tile + Komplikation

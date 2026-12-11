@@ -18,6 +18,7 @@ captures/
 .kotlin/
 
 # Signing
+signing/
 *.jks
 *.keystore
 keystore.properties

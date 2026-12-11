@@ -48,6 +48,22 @@ enum class TwoFactorMethod {
     }
 }
 
+/**
+ * One HTTP request to Ring, for diagnostics. Contains no headers, bodies or query parameters.
+ *
+ * @property status HTTP status, or null if the request failed without a response
+ * @property networkError exception class name if the request failed without a response
+ * @property ringError Ring's `error` / `error_description` fields of a non-2xx response, truncated
+ */
+data class HttpExchange(
+    val method: String,
+    val path: String,
+    val status: Int?,
+    val durationMs: Long,
+    val networkError: String?,
+    val ringError: String?,
+)
+
 /** A Ring Intercom from the device list. */
 data class RingIntercom(
     /** Ring device ID, used in the unlock URL. */

@@ -52,6 +52,8 @@ class RingClient(
     private val deviceModel: String = DEFAULT_DEVICE_MODEL,
     /** Called when Ring required a session (see [createSession]). For diagnostics only. */
     private val onSessionCreated: () -> Unit = {},
+    /** Called after every HTTP exchange. For diagnostics only; carries no headers or bodies. */
+    private val onExchange: (HttpExchange) -> Unit = {},
 ) {
     private val http: OkHttpClient = httpClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -322,13 +324,28 @@ class RingClient(
     private suspend fun execute(request: Request, timeoutSeconds: Long? = null): HttpResult {
         val call = http.newCall(request)
         if (timeoutSeconds != null) call.timeout().timeout(timeoutSeconds, TimeUnit.SECONDS)
-        return try {
+        val startedAt = System.nanoTime()
+        fun elapsedMs() = (System.nanoTime() - startedAt) / 1_000_000
+        val result = try {
             call.await().use { response ->
                 HttpResult(response.code, response.body.string(), response.headers)
             }
         } catch (e: IOException) {
+            onExchange(HttpExchange(request.method, request.url.encodedPath, null, elapsedMs(), e.javaClass.simpleName, null))
             throw RingException.Network(e)
         }
+        val ringError = if (result.isSuccessful) {
+            null
+        } else {
+            result.jsonObjectOrNull()?.let { body ->
+                listOfNotNull(body.string("error"), body.string("error_description"))
+                    .joinToString(" / ")
+                    .take(MAX_DIAGNOSTIC_ERROR_LENGTH)
+                    .ifEmpty { null }
+            }
+        }
+        onExchange(HttpExchange(request.method, request.url.encodedPath, result.code, elapsedMs(), null, ringError))
+        return result
     }
 
     private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
@@ -352,6 +369,7 @@ class RingClient(
         const val UNLOCK_TIMEOUT_SECONDS = 10L
         const val INTERCOM_KIND_PREFIX = "intercom_handset"
         const val DEFAULT_DEVICE_MODEL = "Intercom Unlock"
+        private const val MAX_DIAGNOSTIC_ERROR_LENGTH = 120
 
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val json = Json { ignoreUnknownKeys = true }
