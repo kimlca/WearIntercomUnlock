@@ -1,0 +1,132 @@
+# Intercom Unlock – Projektkontext
+
+Private Android-App, mit der sich ein **Ring Intercom** per **Galaxy Watch (Wear OS)** öffnen lässt: ein Tipp, die Tür ist offen. Es ist ein Komfort-Feature für den Eigengebrauch. Wenn es ausfällt, ist das kein Drama, es soll dann aber leicht zu reparieren sein.
+
+## Ziele
+
+- **Uhr:** App öffnen → Tür wird sofort entriegelt → Haptik-Feedback → App schließt sich. Dazu eine **Tile** und eine **Komplikation** mit derselben Aktion.
+- **Uhr funktioniert autark:** ohne gekoppeltes Handy, über WLAN oder LTE.
+- **Handy:** nur Einrichtung und Verwaltung. Das Handy entriegelt **nicht** selbst (dafür gibt es die Ring-App) und speichert **kein** Ring-Token.
+- Kein Server, kein Home Assistant, keine Cloud außer Ring selbst.
+
+## Nicht-Ziele
+
+- Unlock vom Handy aus über die Ring-API
+- Live-Video, Klingel-Benachrichtigungen, Gegensprechen
+- Mehrere Ring-Accounts
+
+## Architektur
+
+Gradle-Projekt mit drei Modulen:
+
+| Modul     | Inhalt |
+|-----------|--------|
+| `:shared` | Data-Layer-Pfade, Payload-Modelle (kotlinx.serialization), Konstanten |
+| `:mobile` | Handy-App: Login inkl. 2FA, Intercom-Auswahl, Kopplung, Statusanzeige |
+| `:wear`   | Uhr-App: Unlock-Activity, Tile, Komplikation, Token-Verwaltung, Ring-Client |
+
+- Kotlin, Jetpack Compose (Handy), Compose for Wear OS (Uhr)
+- Tiles: `androidx.wear.tiles` + `androidx.wear.protolayout`
+- Komplikation: `androidx.wear.watchface.complications.datasource`
+- HTTP: OkHttp (oder Ktor), JSON mit kotlinx.serialization
+- **Beide Apps haben dieselbe `applicationId` und dieselbe Signatur**, sonst funktioniert der Data Layer nicht.
+- Uhr-Manifest: `com.google.android.wearable.standalone = true`
+
+## Token-Konzept (wichtig)
+
+Ring **rotiert das Refresh-Token bei jeder Erneuerung**: Das alte wird ungültig, das neue muss sofort gespeichert werden. Deshalb hat **genau ein Gerät** das Token, und zwar die Uhr.
+
+### Kopplung (einmalig, auf dem Handy)
+
+1. Handy erzeugt eine zufällige `hardware_id` (UUID) für die Uhr.
+2. Login mit E-Mail, Passwort und ggf. 2FA-Code unter dieser `hardware_id` → Access-Token + Refresh-Token + `expires_in`.
+3. Mit dem **Access-Token** (ohne Refresh!) die Geräteliste abrufen, Intercom auswählen lassen.
+4. Payload an die Uhr senden: `refreshToken`, `accessToken`, `accessTokenExpiresAt`, `hardwareId`, `deviceId`, `deviceName`.
+   - Übertragung per **MessageClient** (nicht DataClient, weil DataItems synchronisiert und persistiert werden).
+   - Die Uhr bestätigt den Empfang mit einem Ack. Bleibt das Ack aus, gilt die Kopplung als fehlgeschlagen, und der Nutzer muss es erneut versuchen.
+5. Nach dem Ack löscht das Handy **alle** Token-Daten aus dem Speicher. Es persistiert nichts davon.
+
+### Auf der Uhr
+
+- Speicherung: DataStore, Werte mit einem AES-GCM-Schlüssel aus dem Android Keystore verschlüsseln (EncryptedSharedPreferences ist deprecated).
+- **Alle Token-Refreshes laufen über einen einzigen `Mutex`** (Activity, Tile, Komplikation und Worker können parallel auslösen). Ein doppelter Refresh mit demselben Refresh-Token sperrt die App aus.
+- Ein neues Refresh-Token wird **persistiert, bevor** das neue Access-Token benutzt wird.
+- Access-Token proaktiv erneuern, wenn es in weniger als 5 Minuten abläuft. Laufzeit immer aus `expires_in` lesen und nicht fest annehmen (Partner-Doku: ca. 4 h Access, ca. 30 Tage Refresh; beim inoffiziellen Client kann das abweichen).
+- `PeriodicWorkRequest` (WorkManager), **wöchentlich**, Constraint: Netzwerk verbunden → Token erneuern, damit das Refresh-Token auch bei seltener Nutzung nicht abläuft.
+
+### Status Uhr → Handy
+
+DataClient-DataItem unter `/status` (enthält keine Geheimnisse): `paired`, `deviceName`, `lastUnlockAt`, `lastUnlockResult`, `lastError`, `refreshTokenRenewedAt`, `needsRepairing`.
+Optional sendet das Handy die Nachricht `/unlock-test` an die Uhr, und die Uhr öffnet dann selbst.
+
+## Ring-API (inoffiziell)
+
+> Abgeleitet aus `ring-client-api` (dgreif/ring, TypeScript) und `python-ring-doorbell`. **Vor der Implementierung im aktuellen Quellcode beider Projekte verifizieren**, denn Ring ändert Details ohne Ankündigung. Header, Client-ID und Body-Format 1:1 von dort übernehmen.
+
+### Auth – `POST https://oauth.ring.com/oauth/token`
+
+- Passwort-Login: `grant_type=password`, `username`, `password`, `client_id=ring_official_android`, `scope=client`
+- Refresh: `grant_type=refresh_token`, `refresh_token`, `client_id=ring_official_android`, `scope=client`
+- Header (laut ring-client-api): `hardware_id: <uuid>`, `2fa-support: true`, `2fa-code: <code oder leer>`, ein Android-artiger `User-Agent`
+- 2FA: Die erste Anfrage liefert **HTTP 412** mit Infos zur Zustellung (`tsv_state`: sms/email/totp, ggf. maskierte Telefonnummer). Danach dieselbe Anfrage mit dem Header `2fa-code` wiederholen.
+- Fehler: 400 (z. B. falscher 2FA-Code), 401 (falsche Zugangsdaten bzw. ungültiges Refresh-Token), 429 (Rate-Limit)
+- Hinweis: Neuere Versionen von ring-client-api verpacken das Refresh-Token als Base64-JSON `{ "rt": <token>, "hid": <hardware_id> }`. Das ist ein Wrapper der Bibliothek und nicht Teil der Ring-API. Wir speichern Token und `hardware_id` getrennt.
+
+### Session (prüfen, ob nötig)
+
+ring-client-api legt nach dem Login eine Session an: `POST https://api.ring.com/clients_api/session` mit `device.hardware_id`, `device.os = "android"` und Metadaten. Nur implementieren, wenn die folgenden Aufrufe ohne Session fehlschlagen.
+
+### Geräte – `GET https://api.ring.com/clients_api/ring_devices`
+
+Header `Authorization: Bearer <access_token>`. Intercoms stehen im Array `other`, `kind` ist z. B. `intercom_handset_audio` oder `intercom_handset_video`. Relevant sind `id` und `description` (Name).
+
+### Unlock – `PUT https://api.ring.com/commands/v1/devices/{id}/device_rpc`
+
+```json
+{
+  "command_name": "device_rpc",
+  "request": {
+    "id": "<uuid>",
+    "jsonrpc": "2.0",
+    "method": "unlock_door",
+    "params": { "door_id": 0, "user_id": 0 }
+  }
+}
+```
+
+`user_id`: ring-client-api und python-ring-doorbell vergleichen. Falls nötig die Ring-User-ID aus `GET https://api.ring.com/clients_api/profile` holen und bei der Kopplung mitschicken.
+
+Erfolg: HTTP 2xx und ggf. die Antwort prüfen (Feld `result`), Format verifizieren.
+
+## Unlock-Ablauf auf der Uhr
+
+1. Activity startet (transparentes Theme, höchstens ein kleiner Fortschrittsindikator).
+2. Access-Token gültig? Sonst Refresh unter dem Mutex.
+3. PUT `device_rpc` mit 10 s Timeout.
+4. Bei 401: einmal refreshen und den Request wiederholen. Ein zweites 401 oder ein Refresh-Fehler mit 400/401 → `needsRepairing = true`.
+5. Haptik: kurz-kurz = Erfolg, lang = Fehler. Status in `/status` schreiben, dann `finish()`.
+6. Kein Netz → sofort Fehler-Haptik, kein Warten.
+
+Tile und Komplikation starten nur diese Activity (LaunchAction bzw. PendingIntent) und enthalten keine eigene Netzwerklogik.
+
+Bei `needsRepairing` zeigt die Uhr beim Öffnen statt der Haptik einen kurzen Hinweis „Am Handy neu einrichten“.
+
+## Regeln
+
+- **Tokens, Passwörter und 2FA-Codes niemals loggen**, auch nicht in Debug-Builds. Fehlermeldungen vor dem Speichern bereinigen.
+- Passwort und 2FA-Code nur im Speicher halten, niemals persistieren.
+- Keine Analytics, kein Crash-Reporting an Dritte.
+- Die Ring-API ist inoffiziell: Netzwerk-Code in einer Klasse `RingClient` kapseln, damit sich API-Änderungen an einer Stelle anpassen lassen.
+- Minimale Abhängigkeiten, minSdk passend zu Wear OS 4+ auf der Uhr.
+
+## Bekannte Einschränkung
+
+Ist das Intercom in Ring auf **Ring-to-Open** eingestellt, öffnet es nur während eines aktiven Anrufs vom Hauseingang. Direktes Entriegeln funktioniert nur im Modus **Direct Unlock**.
+
+## Vorgeschlagene Reihenfolge
+
+1. `RingClient` + kleiner JVM-Test bzw. Debug-Screen: Login inkl. 2FA, Geräteliste, Unlock
+2. `:wear`: Token-Speicher (Keystore + DataStore), Mutex-Refresh, Unlock-Activity
+3. `:mobile`: Login-UI, Intercom-Auswahl, Kopplung per MessageClient inkl. Ack
+4. Tile + Komplikation
+5. WorkManager-Refresh, Status-Sync, Re-Pairing-Flow
