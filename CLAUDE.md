@@ -21,9 +21,12 @@ Gradle-Projekt mit drei Modulen:
 
 | Modul     | Inhalt |
 |-----------|--------|
-| `:shared` | Data-Layer-Pfade, Payload-Modelle (kotlinx.serialization), Konstanten |
+| `:shared` | Reines Kotlin/JVM-Modul: `RingClient` (zustandslos), Data-Layer-Pfade, Payload-Modelle (kotlinx.serialization), Konstanten |
 | `:mobile` | Handy-App: Login inkl. 2FA, Intercom-Auswahl, Kopplung, Statusanzeige |
-| `:wear`   | Uhr-App: Unlock-Activity, Tile, Komplikation, Token-Verwaltung, Ring-Client |
+| `:wear`   | Uhr-App: Unlock-Activity, Tile, Komplikation, Token-Verwaltung (Speicher, Mutex, Refresh-Regeln) |
+| `:ringcli`| Debug-Werkzeug (JVM-Konsole) zum Testen von `RingClient` gegen die echte API, hält nichts persistent |
+
+`RingClient` liegt in `:shared`, weil das Handy Login und Geräteliste braucht und die Uhr Refresh und Unlock. Er speichert und erneuert selbst keine Tokens.
 
 - Kotlin, Jetpack Compose (Handy), Compose for Wear OS (Uhr)
 - Tiles: `androidx.wear.tiles` + `androidx.wear.protolayout`
@@ -62,6 +65,14 @@ Optional sendet das Handy die Nachricht `/unlock-test` an die Uhr, und die Uhr �
 ## Ring-API (inoffiziell)
 
 > Abgeleitet aus `ring-client-api` (dgreif/ring, TypeScript) und `python-ring-doorbell`. **Vor der Implementierung im aktuellen Quellcode beider Projekte verifizieren**, denn Ring ändert Details ohne Ankündigung. Header, Client-ID und Body-Format 1:1 von dort übernehmen.
+>
+> **Verifiziert im Dezember 2026** (ring-client-api `356655a`, python-ring-doorbell `e71ae39`), umgesetzt in `RingClient`:
+> - OAuth-Body als **JSON** wie ring-client-api (python sendet form-urlencoded, beides geht). `2fa-support` und `2fa-code` (leer, wenn kein Code) immer mitsenden, auch beim Refresh. `User-Agent: android:com.ringapp`.
+> - Alle API-Aufrufe senden `Authorization`, `hardware_id` und denselben `User-Agent`.
+> - Falscher 2FA-Code: HTTP 400 mit `error`, das mit `Verification Code` beginnt. Zu viele 2FA-Codes (max. 10 in 10 Minuten): HTTP 400 mit `error_description = "too many requests from dependency service"`.
+> - Session: ring-client-api legt sie nur an, wenn ein API-Aufruf 404 mit der `hardware_id` im Body liefert; python legt sie immer vor dem Abruf der Geräte an. `RingClient` macht es wie ring-client-api (einmal anlegen, dann wiederholen).
+> - Unlock: ring-client-api sendet `user_id: 0` ohne Request-`id`, python sendet `user_id: -1` (Default) mit zufälliger `id`. Wir senden `user_id: 0` mit `id`; ein Profil-Abruf ist nicht nötig. Python wertet `result.code == 0` als Erfolg, ring-client-api ignoriert die Antwort. Wir akzeptieren 2xx, solange kein `result.code` ungleich 0 kommt.
+> - Kein automatisches Wiederholen von Requests (OkHttp `retryOnConnectionFailure = false`), damit ein Refresh-Token nie doppelt benutzt wird.
 
 ### Auth – `POST https://oauth.ring.com/oauth/token`
 
