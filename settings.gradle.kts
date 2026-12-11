@@ -18,3 +18,4 @@ rootProject.name = "WearIntercomUnlock"
 
 include(":shared")
 include(":mobile")
+include(":wear")

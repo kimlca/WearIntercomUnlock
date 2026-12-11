@@ -1,6 +1,7 @@
 package io.github.kimlca.intercomunlock.diagnostics
 
 import io.github.kimlca.intercomunlock.ring.HttpExchange
+import kotlinx.serialization.Serializable
 
 /**
  * In-memory event log for one diagnostic run. Thread-safe, capped at [maxEvents]
@@ -13,7 +14,12 @@ class DiagnosticLog(
     private val maxEvents: Int = 300,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    @Serializable
     data class Event(val timeMs: Long, val category: String, val message: String)
+
+    /** Snapshot for persisting the log (e.g. on the watch, across process restarts). */
+    @Serializable
+    data class Snapshot(val events: List<Event>, val dropped: Int)
 
     private val lock = Any()
     private val buffer = ArrayDeque<Event>()
@@ -25,10 +31,23 @@ class DiagnosticLog(
     fun add(category: String, message: String) {
         synchronized(lock) {
             buffer.addLast(Event(clock(), category, message))
-            while (buffer.size > maxEvents) {
-                buffer.removeFirst()
-                droppedCount++
-            }
+            trim()
+        }
+    }
+
+    fun snapshot(): Snapshot = synchronized(lock) { Snapshot(buffer.toList(), droppedCount) }
+
+    fun restore(snapshot: Snapshot) = synchronized(lock) {
+        buffer.clear()
+        buffer.addAll(snapshot.events)
+        droppedCount = snapshot.dropped
+        trim()
+    }
+
+    private fun trim() {
+        while (buffer.size > maxEvents) {
+            buffer.removeFirst()
+            droppedCount++
         }
     }
 

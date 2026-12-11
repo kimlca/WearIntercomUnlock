@@ -21,9 +21,9 @@ Gradle-Projekt mit drei Modulen:
 
 | Modul     | Inhalt |
 |-----------|--------|
-| `:shared` | Reines Kotlin/JVM-Modul: `RingClient` (zustandslos), Diagnose (`DiagnosticLog`, `DiagnosticReport`), Data-Layer-Pfade, Payload-Modelle (kotlinx.serialization), Konstanten |
-| `:mobile` | Handy-App: Ring-Test (Diagnose), später Login inkl. 2FA, Intercom-Auswahl, Kopplung, Statusanzeige |
-| `:wear`   | Uhr-App (noch nicht angelegt): Unlock-Activity, Tile, Komplikation, Token-Verwaltung (Speicher, Mutex, Refresh-Regeln) |
+| `:shared` | Reines Kotlin/JVM-Modul: `RingClient` (zustandslos), `TokenManager` (Mutex, Refresh-Regeln, auf der JVM getestet), `WearProtocol` (Data-Layer-Pfade und Payloads), Diagnose (`DiagnosticLog`, `DiagnosticReport`) |
+| `:mobile` | Handy-App: Startbildschirm „Uhr“ (Kopplung inkl. 2FA, Intercom-Auswahl, Uhr-Status, Öffnen-Test über die Uhr, Bericht Handy + Uhr), Unterseite „Ring-Test“ |
+| `:wear`   | Uhr-App ohne Compose (kleine APK): `UnlockActivity`, `PhoneListenerService`, `EncryptedCredentialStore`, `WatchGraph` (Prozess-Singletons, genau ein `TokenManager`), später Tile und Komplikation |
 
 `RingClient` liegt in `:shared`, weil das Handy Login und Geräteliste braucht und die Uhr Refresh und Unlock. Er speichert und erneuert selbst keine Tokens.
 
@@ -55,6 +55,10 @@ Ring **rotiert das Refresh-Token bei jeder Erneuerung**: Das alte wird ungültig
 - Ein neues Refresh-Token wird **persistiert, bevor** das neue Access-Token benutzt wird.
 - Access-Token proaktiv erneuern, wenn es in weniger als 5 Minuten abläuft. Laufzeit immer aus `expires_in` lesen und nicht fest annehmen (Partner-Doku: ca. 4 h Access, ca. 30 Tage Refresh; beim inoffiziellen Client kann das abweichen).
 - `PeriodicWorkRequest` (WorkManager), **wöchentlich**, Constraint: Netzwerk verbunden → Token erneuern, damit das Refresh-Token auch bei seltener Nutzung nicht abläuft.
+
+### Data-Layer-Protokoll
+
+Alle Pfade und Payloads stehen in `WearProtocol` (`:shared`), inklusive Tabelle. Zusätzlich zu `/status` und `/unlock-test`: `/pairing` + `/pairing/ack`, `/unpair`, `/unlock-test/result`, `/diagnostics/request` + `/diagnostics/report` (die Uhr schickt ihren fertigen, geschwärzten Bericht). Die Uhr meldet sich über die Capability `intercom_unlock_watch`.
 
 ### Status Uhr → Handy
 
@@ -154,7 +158,7 @@ Der Nutzer hat **keinen PC**. Er testet ausschließlich mit Handy und Uhr. Darau
 1. `intercom.versionCode` (+1) und `intercom.versionName` in `gradle.properties` erhöhen.
 2. `CHANGELOG.md`: `## [Unveröffentlicht]` in `## [x.y.z]` umbenennen, neuen leeren Abschnitt anlegen. Der Abschnitt wird zur Release-Notiz.
 3. `.release-request.json` setzen (`enabled`, `version`, `prerelease`, eindeutige `request_id`).
-4. Merge nach `main` → `.github/workflows/release.yml` baut, signiert, prüft mit `apksigner` und veröffentlicht `phone-x.y.z.apk` als Release `vx.y.z`.
+4. Merge nach `main` → `.github/workflows/release.yml` baut, signiert, prüft mit `apksigner` und veröffentlicht `phone-x.y.z.apk` und `watch-x.y.z.apk` als Release `vx.y.z`. Beide Apps haben immer dieselbe Version (das Protokoll ist nicht versioniert).
 
 `verify.yml` läuft bei jedem Push ohne Secrets (Tests + unsignierter Release-Build).
 
@@ -167,7 +171,8 @@ Der Nutzer hat **keinen PC**. Er testet ausschließlich mit Handy und Uhr. Darau
 ## Vorgeschlagene Reihenfolge
 
 1. ✅ `RingClient` + Debug-Screen in der Handy-App (Ring-Test): Login inkl. 2FA, Geräteliste, Refresh, Unlock, Diagnosebericht
-2. `:wear`: Token-Speicher (Keystore + DataStore), Mutex-Refresh, Unlock-Activity
-3. `:mobile`: Login-UI, Intercom-Auswahl, Kopplung per MessageClient inkl. Ack
+2. ✅ (0.2.0, Hardwaretest offen) `:wear`: Token-Speicher (Keystore + DataStore), Mutex-Refresh, Unlock-Activity
+3. ✅ (0.2.0, Hardwaretest offen) `:mobile`: Login-UI, Intercom-Auswahl, Kopplung per MessageClient inkl. Ack
+   - Offen: Installation der Uhr-APK vom Handy per ADB (wird gerade in GalaxyTimerSync gebaut und dann übernommen)
 4. Tile + Komplikation
 5. WorkManager-Refresh, Status-Sync, Re-Pairing-Flow

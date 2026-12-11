@@ -45,7 +45,7 @@ jobs:
         run: ./gradlew --no-daemon :shared:test
 
       - name: Release build (unsigned, includes lint vital checks)
-        run: ./gradlew --no-daemon :mobile:assembleRelease
+        run: ./gradlew --no-daemon :mobile:assembleRelease :wear:assembleRelease
 
       - name: Upload test reports
         if: failure()

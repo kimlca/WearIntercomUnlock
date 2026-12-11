@@ -4,6 +4,11 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -21,7 +26,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AppTheme {
-                RingTestScreen()
+                var showRingTest by rememberSaveable { mutableStateOf(false) }
+                if (showRingTest) {
+                    BackHandler { showRingTest = false }
+                    RingTestScreen(onBack = { showRingTest = false })
+                } else {
+                    WatchScreen(onOpenRingTest = { showRingTest = true })
+                }
             }
         }
     }
@@ -41,6 +52,9 @@ fun AppTheme(content: @Composable () -> Unit) {
 }
 
 object BuildInfo {
+    fun versionName(context: Context): String =
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
+
     @Suppress("DEPRECATION")
     fun versionCode(context: Context): Long {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)

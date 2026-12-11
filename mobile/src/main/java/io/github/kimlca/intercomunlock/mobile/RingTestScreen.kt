@@ -56,7 +56,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RingTestScreen(viewModel: RingTestViewModel = viewModel()) {
+fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -68,7 +68,12 @@ fun RingTestScreen(viewModel: RingTestViewModel = viewModel()) {
     var confirmUnlock by remember { mutableStateOf<RingIntercom?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Intercom Unlock · Ring-Test") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Ring-Test (nur Handy)") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("‹ Zurück") } },
+            )
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
@@ -234,7 +239,7 @@ fun RingTestScreen(viewModel: RingTestViewModel = viewModel()) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+internal fun Section(title: String, content: @Composable () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -247,7 +252,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun StatusCard(text: String, isError: Boolean, busy: Boolean) {
+internal fun StatusCard(text: String, isError: Boolean, busy: Boolean) {
     val colors = if (isError) {
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -286,7 +291,7 @@ private fun IntercomRow(intercom: RingIntercom, enabled: Boolean, onUnlock: () -
     }
 }
 
-private fun copyReport(context: Context, report: String) {
+internal fun copyReport(context: Context, report: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText("Intercom Unlock Diagnose", report))
     Toast.makeText(context, "Bericht kopiert", Toast.LENGTH_SHORT).show()

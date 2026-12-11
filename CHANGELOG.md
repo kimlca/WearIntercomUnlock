@@ -2,6 +2,22 @@
 
 ## [Unveröffentlicht]
 
+## [0.2.0]
+
+Erste Version mit Uhr-App. Handy und Uhr brauchen beide 0.2.0.
+
+- Uhr: Öffnen der App öffnet sofort die Tür, mit Haptik (kurz-kurz = Erfolg, lang = Fehler).
+  Ohne Kopplung oder bei abgelaufener Anmeldung erscheint ein kurzer Hinweis.
+- Uhr: Tokens verschlüsselt (Android Keystore, AES-GCM), Token-Erneuerung nach den Ring-Regeln
+  (ein Mutex, neues Refresh-Token zuerst speichern, 5 Minuten vor Ablauf erneuern, bei 401
+  einmal erneuern und wiederholen).
+- Handy: neuer Startbildschirm „Uhr“ mit Kopplung (Ring-Anmeldung inkl. 2FA, Intercom wählen,
+  Tokens an die Uhr, Bestätigung der Uhr), Uhr-Status, Öffnen-Test über die Uhr und
+  Kopplung löschen.
+- Diagnose: „Bericht kopieren“ holt den Bericht der Uhr dazu. Die Uhr merkt sich die letzten
+  150 Ereignisse auch über Neustarts.
+- Ring-Test ist weiter unter „Diagnose“ erreichbar.
+
 ## [0.1.0]
 
 Erste Testversion, nur Handy-App.

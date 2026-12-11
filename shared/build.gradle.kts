@@ -21,7 +21,7 @@ kotlin {
 dependencies {
     api(libs.okhttp)
     api(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.serialization.json)
+    api(libs.kotlinx.serialization.json)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.okhttp.mockwebserver)
