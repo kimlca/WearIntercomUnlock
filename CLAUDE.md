@@ -72,6 +72,13 @@ Optional sendet das Handy die Nachricht `/unlock-test` an die Uhr, und die Uhr �
 > - Session: ring-client-api legt sie nur an, wenn ein API-Aufruf 404 mit der `hardware_id` im Body liefert; python legt sie immer vor dem Abruf der Geräte an. `RingClient` macht es wie ring-client-api (einmal anlegen, dann wiederholen).
 > - Unlock: ring-client-api sendet `user_id: 0` ohne Request-`id`, python sendet `user_id: -1` (Default) mit zufälliger `id`. Wir senden `user_id: 0` mit `id`; ein Profil-Abruf ist nicht nötig. Python wertet `result.code == 0` als Erfolg, ring-client-api ignoriert die Antwort. Wir akzeptieren 2xx, solange kein `result.code` ungleich 0 kommt.
 > - Kein automatisches Wiederholen von Requests (OkHttp `retryOnConnectionFailure = false`), damit ein Refresh-Token nie doppelt benutzt wird.
+>
+> **Auf echter Hardware bestätigt** (Ring-Test 0.1.0, 2026-12-11, `intercom_handset_audio`, Direct Unlock):
+> - 2FA per SMS: 412 mit `tsv_state=sms`, danach 200 mit Code.
+> - `expires_in` = 14400 s (4 h) bei Login und Refresh.
+> - Refresh rotiert das Refresh-Token; Öffnen mit den neuen Tokens funktioniert.
+> - Keine Session nötig: `ring_devices` liefert direkt 200.
+> - Unlock mit `user_id: 0` öffnet die Tür, Antwort HTTP 200 mit `result.code = 0`, Dauer 1,2 bis 2,2 s.
 
 ### Auth – `POST https://oauth.ring.com/oauth/token`
 
