@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The resource shrinker removes resources no code references. android_wear_capabilities is
+    only read by Google Play services; without it the phone cannot find the watch
+    (WearProtocol.CAPABILITY_WATCH). Checked in CI (verify.yml).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@array/android_wear_capabilities" />

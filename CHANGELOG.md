@@ -2,6 +2,15 @@
 
 ## [Unveröffentlicht]
 
+## [0.2.1]
+
+- Behoben: Das Handy fand die Uhr nicht („Keine Uhr erreichbar“). Beim Verkleinern der
+  Uhr-APK ging die Kennung verloren, über die das Handy die Uhr-App findet. Sie bleibt jetzt
+  erhalten, und die CI prüft das.
+- Handy: Findet es die Kennung nicht, nimmt es die direkt verbundene Uhr. Der Bericht zeigt,
+  auf welchem Weg die Uhr gefunden wurde.
+- Seite „Uhr per WLAN einrichten“ im Layout von GalaxyTimerSync 1.0.0.
+
 ## [0.2.0]
 
 Erste Version mit Uhr-App. Handy und Uhr brauchen beide 0.2.0.

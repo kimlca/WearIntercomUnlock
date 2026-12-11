@@ -47,6 +47,13 @@ jobs:
       - name: Release build (unsigned, includes lint vital checks)
         run: ./gradlew --no-daemon :mobile:assembleRelease :wear:assembleRelease
 
+      # The resource shrinker once removed this array; without it the phone cannot find the watch.
+      - name: Check watch capability survives shrinking
+        run: |
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
+          "$AAPT2" dump resources wear/build/outputs/apk/release/wear-release-unsigned.apk | grep -A2 "array/android_wear_capabilities" | grep -q intercom_unlock_watch \
+            || { echo "::error::android_wear_capabilities missing from the watch release APK"; exit 1; }
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
