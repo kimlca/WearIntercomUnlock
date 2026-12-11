@@ -51,8 +51,13 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WatchScreen(onOpenRingTest: () -> Unit, viewModel: WatchViewModel = viewModel()) {
+fun WatchScreen(
+    onOpenRingTest: () -> Unit,
+    onOpenInstaller: () -> Unit,
+    viewModel: WatchViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val events by PhoneLog.events.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -83,6 +88,9 @@ fun WatchScreen(onOpenRingTest: () -> Unit, viewModel: WatchViewModel = viewMode
                     WatchStatusLines(state.watchNode, state.watchStatus)
                     OutlinedButton(onClick = viewModel::refreshWatch, modifier = Modifier.fillMaxWidth()) {
                         Text("Status aktualisieren")
+                    }
+                    OutlinedButton(onClick = onOpenInstaller, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (state.watchNode == null) "Uhr-App installieren (per WLAN)" else "Uhr-App aktualisieren (per WLAN)")
                     }
                 }
             }
@@ -223,7 +231,7 @@ fun WatchScreen(onOpenRingTest: () -> Unit, viewModel: WatchViewModel = viewMode
 
             item { Text("Ereignisse", style = MaterialTheme.typography.titleSmall) }
             val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.GERMANY)
-            items(state.events.asReversed()) { event ->
+            items(events.asReversed()) { event ->
                 Text(
                     "${timeFormat.format(Date(event.timeMs))} ${event.category} ${event.message}",
                     fontFamily = FontFamily.Monospace,

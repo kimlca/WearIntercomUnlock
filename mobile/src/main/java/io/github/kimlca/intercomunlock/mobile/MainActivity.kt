@@ -26,17 +26,28 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AppTheme {
-                var showRingTest by rememberSaveable { mutableStateOf(false) }
-                if (showRingTest) {
-                    BackHandler { showRingTest = false }
-                    RingTestScreen(onBack = { showRingTest = false })
-                } else {
-                    WatchScreen(onOpenRingTest = { showRingTest = true })
+                var screen by rememberSaveable { mutableStateOf(Screen.WATCH) }
+                val back = { screen = Screen.WATCH }
+                when (screen) {
+                    Screen.WATCH -> WatchScreen(
+                        onOpenRingTest = { screen = Screen.RING_TEST },
+                        onOpenInstaller = { screen = Screen.INSTALL },
+                    )
+                    Screen.RING_TEST -> {
+                        BackHandler(onBack = back)
+                        RingTestScreen(onBack = back)
+                    }
+                    Screen.INSTALL -> {
+                        BackHandler(onBack = back)
+                        WatchInstallScreen(onBack = back)
+                    }
                 }
             }
         }
     }
 }
+
+private enum class Screen { WATCH, RING_TEST, INSTALL }
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {

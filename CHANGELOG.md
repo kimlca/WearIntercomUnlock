@@ -17,6 +17,9 @@ Erste Version mit Uhr-App. Handy und Uhr brauchen beide 0.2.0.
 - Diagnose: „Bericht kopieren“ holt den Bericht der Uhr dazu. Die Uhr merkt sich die letzten
   150 Ereignisse auch über Neustarts.
 - Ring-Test ist weiter unter „Diagnose“ erreichbar.
+- Handy: „Uhr-App installieren (per WLAN)“ installiert die Uhr-App ohne Computer über
+  „Debugging über WLAN“ der Uhr (übernommen aus GalaxyTimerSync). Die Uhr-APK steckt in der
+  Handy-App, beide haben immer dieselbe Version. Braucht Android 12 oder neuer auf dem Handy.
 
 ## [0.1.0]
 

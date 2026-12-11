@@ -22,7 +22,7 @@ Gradle-Projekt mit drei Modulen:
 | Modul     | Inhalt |
 |-----------|--------|
 | `:shared` | Reines Kotlin/JVM-Modul: `RingClient` (zustandslos), `TokenManager` (Mutex, Refresh-Regeln, auf der JVM getestet), `WearProtocol` (Data-Layer-Pfade und Payloads), Diagnose (`DiagnosticLog`, `DiagnosticReport`) |
-| `:mobile` | Handy-App: Startbildschirm „Uhr“ (Kopplung inkl. 2FA, Intercom-Auswahl, Uhr-Status, Öffnen-Test über die Uhr, Bericht Handy + Uhr), Unterseite „Ring-Test“ |
+| `:mobile` | Handy-App: Startbildschirm „Uhr“ (Kopplung inkl. 2FA, Intercom-Auswahl, Uhr-Status, Öffnen-Test über die Uhr, Bericht Handy + Uhr), Unterseiten „Uhr-App installieren“ (ADB über WLAN) und „Ring-Test“ |
 | `:wear`   | Uhr-App ohne Compose (kleine APK): `UnlockActivity`, `PhoneListenerService`, `EncryptedCredentialStore`, `WatchGraph` (Prozess-Singletons, genau ein `TokenManager`), später Tile und Komplikation |
 
 `RingClient` liegt in `:shared`, weil das Handy Login und Geräteliste braucht und die Uhr Refresh und Unlock. Er speichert und erneuert selbst keine Tokens.
@@ -150,7 +150,9 @@ Der Nutzer hat **keinen PC**. Er testet ausschließlich mit Handy und Uhr. Darau
 
 - **Keine Konsolen-Werkzeuge** als Testweg. Was gegen echte Hardware oder die echte Ring-API getestet werden muss, bekommt einen Diagnose-Bildschirm in der App.
 - **Jede App hat einen Diagnosebericht** (`DiagnosticReport` in `:shared`), den der Nutzer per „Bericht kopieren“ in die Zwischenablage legt und zurückschickt. Er ist die Debug-Grundlage. Der Bericht enthält nie Tokens, Passwörter oder 2FA-Codes; bekannte Geheimnisse werden zusätzlich geschwärzt. Ereignisse sind Zustandsänderungen und HTTP-Aufrufe (Methode, Pfad, Status, Dauer, Ring-`error`), keine Header oder Bodies.
-- **Installation über GitHub-Releases.** Das Repo ist privat und hat keinen In-App-Updater. Der Nutzer lädt `phone-x.y.z.apk` am Handy aus dem Release herunter (GitHub-App bzw. Browser, angemeldet). Die Uhr-APK braucht für die Erstinstallation ADB (z. B. per Handy-App über WLAN-Debugging).
+- **Installation über GitHub-Releases.** Das Repo ist privat und hat keinen In-App-Updater. Der Nutzer lädt `phone-x.y.z.apk` am Handy aus dem Release herunter (GitHub-App bzw. Browser, angemeldet).
+- **Uhr-App installiert die Handy-App per ADB** („Debugging über WLAN“ der Uhr, ohne Computer): Paket `mobile/.../adb/`, übernommen aus GalaxyTimerSync (`phone/.../adb/`, Stand `5cd6170`; dort in `docs/ARCHITEKTUR.md` Abschnitt 3.7 beschrieben). mDNS-Suche, Kopplung per 6-stelligem Code (TLS 1.3 + SPAKE2), dann `cmd package install`. Die Uhr-APK desselben Build-Typs steckt als `assets/watch.apk` in der Handy-App (Gradle-Task `embedWatchApk*` in `mobile/build.gradle.kts`), weil das private Repo keinen anonymen Download erlaubt. Kopplung braucht Android 12+ auf dem Handy (`SSLSockets.exportKeyingMaterial`). `watch-x.y.z.apk` im Release bleibt für ADB vom Computer.
+- Handy-App: `targetSdk` bewusst 36, nicht 37 (Android 17 kann den Zugriff aufs lokale Netz für Apps mit Ziel 37 an eine neue Berechtigung knüpfen; das würde mDNS und die ADB-Verbindung treffen).
 - Lokal im Container kann gebaut und auf der JVM getestet werden; ein Emulator steht nicht zur Verfügung (kein KVM).
 
 ### Release
@@ -173,6 +175,6 @@ Der Nutzer hat **keinen PC**. Er testet ausschließlich mit Handy und Uhr. Darau
 1. ✅ `RingClient` + Debug-Screen in der Handy-App (Ring-Test): Login inkl. 2FA, Geräteliste, Refresh, Unlock, Diagnosebericht
 2. ✅ (0.2.0, Hardwaretest offen) `:wear`: Token-Speicher (Keystore + DataStore), Mutex-Refresh, Unlock-Activity
 3. ✅ (0.2.0, Hardwaretest offen) `:mobile`: Login-UI, Intercom-Auswahl, Kopplung per MessageClient inkl. Ack
-   - Offen: Installation der Uhr-APK vom Handy per ADB (wird gerade in GalaxyTimerSync gebaut und dann übernommen)
+   - ✅ Installation der Uhr-APK vom Handy per ADB (aus GalaxyTimerSync übernommen, Hardwaretest offen)
 4. Tile + Komplikation
 5. WorkManager-Refresh, Status-Sync, Re-Pairing-Flow

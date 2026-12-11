@@ -11,7 +11,6 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Node
 import com.google.android.gms.wearable.Wearable
-import io.github.kimlca.intercomunlock.diagnostics.DiagnosticLog
 import io.github.kimlca.intercomunlock.diagnostics.DiagnosticReport
 import io.github.kimlca.intercomunlock.ring.LoginResult
 import io.github.kimlca.intercomunlock.ring.RingClient
@@ -60,14 +59,13 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
         val busy: Boolean = false,
         val status: String? = null,
         val statusIsError: Boolean = false,
-        val events: List<DiagnosticLog.Event> = emptyList(),
     )
 
     private val app = application
-    private val log = DiagnosticLog()
+    private val log = PhoneLog.log
     private val client = RingClient(
         deviceModel = "Intercom Unlock (Uhr)",
-        onExchange = { log.add(it); publishEvents() },
+        onExchange = PhoneLog::add,
     )
     private val messageClient = Wearable.getMessageClient(application)
     private val dataClient = Wearable.getDataClient(application)
@@ -413,12 +411,7 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
         null -> "per SMS oder E-Mail gesendet"
     }
 
-    private fun record(category: String, message: String) {
-        log.add(category, message)
-        publishEvents()
-    }
-
-    private fun publishEvents() = _state.update { it.copy(events = log.events) }
+    private fun record(category: String, message: String) = PhoneLog.add(category, message)
 
     private fun setStatus(message: String, error: Boolean = false) {
         _state.update { it.copy(status = message, statusIsError = error) }

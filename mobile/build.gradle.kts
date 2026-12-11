@@ -9,6 +9,29 @@ plugins {
 val releaseKeystore = rootProject.file("signing/release.jks")
 val signingPassword: String? = System.getenv("SIGNING_PASSWORD")?.takeIf { it.isNotEmpty() }
 
+/**
+ * Copies the watch APK of the same build type into the phone app's assets as `watch.apk`.
+ * The phone installs it on the watch over ADB (Wireless debugging): the repo is private, so
+ * the phone cannot download it from a release, and both apps always share one version.
+ */
+abstract class EmbedWatchApk : DefaultTask() {
+    @get:InputDirectory
+    abstract val watchApkDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val apks = watchApkDir.get().asFile.listFiles { file -> file.extension == "apk" }.orEmpty()
+        val apk = apks.singleOrNull() ?: throw GradleException("Expected one watch APK, found ${apks.map { it.name }}")
+        val target = outputDir.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        apk.copyTo(target.resolve("watch.apk"))
+    }
+}
+
 android {
     namespace = "io.github.kimlca.intercomunlock.mobile"
     compileSdk {
@@ -20,7 +43,9 @@ android {
         // only connects apps with the same package name and signature.
         applicationId = "io.github.kimlca.intercomunlock"
         minSdk = 26
-        targetSdk = 37
+        // 36, not 37: Android 17 can gate local-network access (mDNS, sockets to the watch) behind a new
+        // permission for apps targeting it. GalaxyTimerSync (target 35) works on the same phone.
+        targetSdk = 36
         versionCode = (property("intercom.versionCode") as String).toInt()
         versionName = property("intercom.versionName") as String
     }
@@ -48,9 +73,26 @@ android {
         compose = true
     }
 
+    lint {
+        // targetSdk is deliberately 36 (see defaultConfig).
+        disable += "OldTargetApi"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val buildType = variant.buildType ?: return@onVariants
+        val capitalized = buildType.replaceFirstChar { it.uppercase() }
+        val embed = tasks.register<EmbedWatchApk>("embedWatchApk$capitalized") {
+            dependsOn(":wear:assemble$capitalized")
+            watchApkDir.set(rootProject.layout.projectDirectory.dir("wear/build/outputs/apk/$buildType"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(embed, EmbedWatchApk::outputDir)
     }
 }
 
@@ -65,4 +107,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
+
+    testImplementation(libs.junit4)
 }

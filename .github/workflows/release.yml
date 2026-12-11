@@ -78,7 +78,7 @@ jobs:
 
       - name: Unit tests
         if: steps.request.outputs.skip != 'true'
-        run: ./gradlew --no-daemon :shared:test
+        run: ./gradlew --no-daemon :shared:test :mobile:testDebugUnitTest
 
       - name: Restore signing keystore
         if: steps.request.outputs.skip != 'true'
