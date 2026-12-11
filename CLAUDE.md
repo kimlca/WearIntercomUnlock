@@ -158,6 +158,8 @@ Der Nutzer hat **keinen PC**. Er testet ausschließlich mit Handy und Uhr. Darau
 
 ### Release
 
+**Releases nur auf ausdrückliche Ansage des Nutzers.** Ohne Ansage: kein Versionssprung, keine Änderung an `.release-request.json`, kein Push und kein Merge nach `main`. Gearbeitet wird auf dem Feature-Branch.
+
 1. `intercom.versionCode` (+1) und `intercom.versionName` in `gradle.properties` erhöhen.
 2. `CHANGELOG.md`: `## [Unveröffentlicht]` in `## [x.y.z]` umbenennen, neuen leeren Abschnitt anlegen. Der Abschnitt wird zur Release-Notiz.
 3. `.release-request.json` setzen (`enabled`, `version`, `prerelease`, eindeutige `request_id`).
