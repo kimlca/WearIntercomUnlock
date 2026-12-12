@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.1]
+
 - App languages: English by default, German if the device language is German (phone and watch).
 - Diagnostic logs and reports are always in English now.
 - Documentation and README in English; new changelog entries in English.
@@ -14,8 +16,6 @@
   Kopplungscode der Uhr als Passwort zu speichern. Die Codefelder sind jetzt normale
   Zahlenfelder; das 2FA-Feld ist als SMS-Einmalcode gekennzeichnet (Code-Vorschlag aus der
   SMS), E-Mail und Passwort als Ring-Login.
-
-## [0.2.1]
 
 - Behoben: Das Handy fand die Uhr nicht („Keine Uhr erreichbar“). Beim Verkleinern der
   Uhr-APK ging die Kennung verloren, über die das Handy die Uhr-App findet. Sie bleibt jetzt
