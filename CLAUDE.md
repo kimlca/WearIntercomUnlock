@@ -1,105 +1,105 @@
-# Intercom Unlock – Projektkontext
+# Intercom Unlock – project context
 
-Private Android-App, mit der sich ein **Ring Intercom** per **Galaxy Watch (Wear OS)** öffnen lässt: ein Tipp, die Tür ist offen. Es ist ein Komfort-Feature für den Eigengebrauch. Wenn es ausfällt, ist das kein Drama, es soll dann aber leicht zu reparieren sein.
+Private Android app that opens a **Ring Intercom** from a **Galaxy Watch (Wear OS)**: one tap, the door is open. It is a convenience feature for personal use. If it breaks, that is no drama, but it should be easy to fix.
 
-## Ziele
+## Goals
 
-- **Uhr:** App öffnen → Tür wird sofort entriegelt → Haptik-Feedback → App schließt sich. Dazu eine **Tile** und eine **Komplikation** mit derselben Aktion.
-- **Uhr funktioniert autark:** ohne gekoppeltes Handy, über WLAN oder LTE.
-- **Handy:** nur Einrichtung und Verwaltung. Das Handy entriegelt **nicht** selbst (dafür gibt es die Ring-App) und speichert **kein** Ring-Token. Einzige Ausnahme ist der Öffnen-Test im Diagnose-Bildschirm „Ring-Test“: Er hält Tokens nur im Speicher und dient nur zur Fehlersuche.
-- Kein Server, kein Home Assistant, keine Cloud außer Ring selbst.
+- **Watch:** open the app → the door unlocks immediately → haptic feedback → the app closes. Plus a **tile** and a **complication** with the same action.
+- **The watch works on its own:** without the paired phone, over Wi-Fi or LTE.
+- **Phone:** setup and management only. The phone does **not** unlock by itself (that is what the Ring app is for) and stores **no** Ring token. The only exception is the unlock test in the diagnostic screen "Ring test": it keeps tokens in memory only and exists for troubleshooting.
+- No server, no Home Assistant, no cloud except Ring itself.
 
-## Nicht-Ziele
+## Non-goals
 
-- Unlock vom Handy aus über die Ring-API
-- Live-Video, Klingel-Benachrichtigungen, Gegensprechen
-- Mehrere Ring-Accounts
+- Unlocking from the phone via the Ring API
+- Live video, doorbell notifications, intercom audio
+- Multiple Ring accounts
 
-## Architektur
+## Architecture
 
-Gradle-Projekt mit drei Modulen:
+Gradle project with three modules:
 
-| Modul     | Inhalt |
-|-----------|--------|
-| `:shared` | Reines Kotlin/JVM-Modul: `RingClient` (zustandslos), `TokenManager` (Mutex, Refresh-Regeln, auf der JVM getestet), `WearProtocol` (Data-Layer-Pfade und Payloads), Diagnose (`DiagnosticLog`, `DiagnosticReport`) |
-| `:mobile` | Handy-App: Startbildschirm „Uhr“ (Kopplung inkl. 2FA, Intercom-Auswahl, Uhr-Status, Öffnen-Test über die Uhr, Bericht Handy + Uhr), Unterseiten „Uhr-App installieren“ (ADB über WLAN) und „Ring-Test“ |
-| `:wear`   | Uhr-App ohne Compose (kleine APK): `UnlockActivity`, `PhoneListenerService`, `EncryptedCredentialStore`, `WatchGraph` (Prozess-Singletons, genau ein `TokenManager`), später Tile und Komplikation |
+| Module    | Contents |
+|-----------|----------|
+| `:shared` | Pure Kotlin/JVM module: `RingClient` (stateless), `TokenManager` (mutex, refresh rules, tested on the JVM), `WearProtocol` (Data Layer paths and payloads), diagnostics (`DiagnosticLog`, `DiagnosticReport`) |
+| `:mobile` | Phone app: start screen "Watch" (pairing incl. 2FA, intercom choice, watch status, unlock test via the watch, phone + watch report), sub-screens "Set up watch over Wi-Fi" (ADB), "Ring test" and "Open source licenses" |
+| `:wear`   | Watch app without Compose (small APK): `UnlockActivity`, `PhoneListenerService`, `EncryptedCredentialStore`, `WatchGraph` (process singletons, exactly one `TokenManager`), later tile and complication |
 
-`RingClient` liegt in `:shared`, weil das Handy Login und Geräteliste braucht und die Uhr Refresh und Unlock. Er speichert und erneuert selbst keine Tokens.
+`RingClient` lives in `:shared` because the phone needs login and the device list, and the watch needs refresh and unlock. It does not store or refresh tokens itself.
 
-- Kotlin, Jetpack Compose (Handy), Compose for Wear OS (Uhr)
+- Kotlin; Jetpack Compose on the phone, plain Android views on the watch (keeps the APK small for the ADB install)
 - Tiles: `androidx.wear.tiles` + `androidx.wear.protolayout`
-- Komplikation: `androidx.wear.watchface.complications.datasource`
-- HTTP: OkHttp (oder Ktor), JSON mit kotlinx.serialization
-- **Beide Apps haben dieselbe `applicationId` und dieselbe Signatur**, sonst funktioniert der Data Layer nicht.
-- Uhr-Manifest: `com.google.android.wearable.standalone = true`
+- Complication: `androidx.wear.watchface.complications.datasource`
+- HTTP: OkHttp, JSON with kotlinx.serialization
+- **Both apps have the same `applicationId` and the same signature**, otherwise the Data Layer does not work.
+- Watch manifest: `com.google.android.wearable.standalone = true`
 
-## Token-Konzept (wichtig)
+## Token concept (important)
 
-Ring **rotiert das Refresh-Token bei jeder Erneuerung**: Das alte wird ungültig, das neue muss sofort gespeichert werden. Deshalb hat **genau ein Gerät** das Token, und zwar die Uhr.
+Ring **rotates the refresh token on every renewal**: the old one becomes invalid, the new one must be stored immediately. Therefore **exactly one device** holds the token: the watch.
 
-### Kopplung (einmalig, auf dem Handy)
+### Pairing (once, on the phone)
 
-1. Handy erzeugt eine zufällige `hardware_id` (UUID) für die Uhr.
-2. Login mit E-Mail, Passwort und ggf. 2FA-Code unter dieser `hardware_id` → Access-Token + Refresh-Token + `expires_in`.
-3. Mit dem **Access-Token** (ohne Refresh!) die Geräteliste abrufen, Intercom auswählen lassen.
-4. Payload an die Uhr senden: `refreshToken`, `accessToken`, `accessTokenExpiresAt`, `hardwareId`, `deviceId`, `deviceName`.
-   - Übertragung per **MessageClient** (nicht DataClient, weil DataItems synchronisiert und persistiert werden).
-   - Die Uhr bestätigt den Empfang mit einem Ack. Bleibt das Ack aus, gilt die Kopplung als fehlgeschlagen, und der Nutzer muss es erneut versuchen.
-5. Nach dem Ack löscht das Handy **alle** Token-Daten aus dem Speicher. Es persistiert nichts davon.
+1. The phone creates a random `hardware_id` (UUID) for the watch.
+2. Login with e-mail, password and, if needed, a 2FA code under this `hardware_id` → access token + refresh token + `expires_in`.
+3. Fetch the device list with the **access token** (no refresh!) and let the user choose the intercom.
+4. Send the payload to the watch: `refreshToken`, `accessToken`, `accessTokenExpiresAt`, `hardwareId`, `deviceId`, `deviceName`.
+   - Transfer via **MessageClient** (not DataClient, because DataItems are synced and persisted).
+   - The watch confirms receipt with an ack. Without the ack the pairing counts as failed and the user has to try again.
+5. After the ack the phone deletes **all** token data from memory. It persists none of it.
 
-### Auf der Uhr
+### On the watch
 
-- Speicherung: DataStore, Werte mit einem AES-GCM-Schlüssel aus dem Android Keystore verschlüsseln (EncryptedSharedPreferences ist deprecated).
-- **Alle Token-Refreshes laufen über einen einzigen `Mutex`** (Activity, Tile, Komplikation und Worker können parallel auslösen). Ein doppelter Refresh mit demselben Refresh-Token sperrt die App aus.
-- Ein neues Refresh-Token wird **persistiert, bevor** das neue Access-Token benutzt wird.
-- Access-Token proaktiv erneuern, wenn es in weniger als 5 Minuten abläuft. Laufzeit immer aus `expires_in` lesen und nicht fest annehmen (Partner-Doku: ca. 4 h Access, ca. 30 Tage Refresh; beim inoffiziellen Client kann das abweichen).
-- `PeriodicWorkRequest` (WorkManager), **wöchentlich**, Constraint: Netzwerk verbunden → Token erneuern, damit das Refresh-Token auch bei seltener Nutzung nicht abläuft.
+- Storage: DataStore, values encrypted with an AES-GCM key from the Android Keystore (EncryptedSharedPreferences is deprecated).
+- **All token refreshes run through a single `Mutex`** (activity, tile, complication and worker can trigger in parallel). A second refresh with the same refresh token locks the app out.
+- A new refresh token is **persisted before** the new access token is used.
+- Renew the access token proactively when it expires in less than 5 minutes. Always read the lifetime from `expires_in`, never assume it (partner docs: about 4 h access, about 30 days refresh; the unofficial client may differ).
+- `PeriodicWorkRequest` (WorkManager), **weekly**, constraint: network connected → renew the tokens so the refresh token does not expire with rare use.
 
-### Data-Layer-Protokoll
+### Data Layer protocol
 
-Alle Pfade und Payloads stehen in `WearProtocol` (`:shared`), inklusive Tabelle. Zusätzlich zu `/status` und `/unlock-test`: `/pairing` + `/pairing/ack`, `/unpair`, `/unlock-test/result`, `/diagnostics/request` + `/diagnostics/report` (die Uhr schickt ihren fertigen, geschwärzten Bericht). Die Uhr meldet sich über die Capability `intercom_unlock_watch`.
+All paths and payloads are in `WearProtocol` (`:shared`), including a table. In addition to `/status` and `/unlock-test`: `/pairing` + `/pairing/ack`, `/unpair`, `/unlock-test/result`, `/diagnostics/request` + `/diagnostics/report` (the watch sends its finished, redacted report). The watch announces itself with the capability `intercom_unlock_watch`.
 
-### Status Uhr → Handy
+### Status watch → phone
 
-DataClient-DataItem unter `/status` (enthält keine Geheimnisse): `paired`, `deviceName`, `lastUnlockAt`, `lastUnlockResult`, `lastError`, `refreshTokenRenewedAt`, `needsRepairing`.
-Optional sendet das Handy die Nachricht `/unlock-test` an die Uhr, und die Uhr öffnet dann selbst.
+DataClient DataItem under `/status` (contains no secrets): `paired`, `deviceName`, `lastUnlockAt`, `lastUnlockResult`, `lastError`, `refreshTokenRenewedAt`, `needsRepairing`. `lastUnlockResult` is a code (`OK`, `NOT_PAIRED`, `NEEDS_REPAIRING`, `ERROR <class>`) that the phone shows in its own language.
+Optionally the phone sends the message `/unlock-test` to the watch, and the watch then unlocks by itself.
 
-## Ring-API (inoffiziell)
+## Ring API (unofficial)
 
-> Abgeleitet aus `ring-client-api` (dgreif/ring, TypeScript) und `python-ring-doorbell`. **Vor der Implementierung im aktuellen Quellcode beider Projekte verifizieren**, denn Ring ändert Details ohne Ankündigung. Header, Client-ID und Body-Format 1:1 von dort übernehmen.
+> Derived from `ring-client-api` (dgreif/ring, TypeScript) and `python-ring-doorbell`. **Verify against the current source of both projects before implementing**, because Ring changes details without notice. Take headers, client ID and body format 1:1 from there.
 >
-> **Verifiziert im Dezember 2026** (ring-client-api `356655a`, python-ring-doorbell `e71ae39`), umgesetzt in `RingClient`:
-> - OAuth-Body als **JSON** wie ring-client-api (python sendet form-urlencoded, beides geht). `2fa-support` und `2fa-code` (leer, wenn kein Code) immer mitsenden, auch beim Refresh. `User-Agent: android:com.ringapp`.
-> - Alle API-Aufrufe senden `Authorization`, `hardware_id` und denselben `User-Agent`.
-> - Falscher 2FA-Code: HTTP 400 mit `error`, das mit `Verification Code` beginnt. Zu viele 2FA-Codes (max. 10 in 10 Minuten): HTTP 400 mit `error_description = "too many requests from dependency service"`.
-> - Session: ring-client-api legt sie nur an, wenn ein API-Aufruf 404 mit der `hardware_id` im Body liefert; python legt sie immer vor dem Abruf der Geräte an. `RingClient` macht es wie ring-client-api (einmal anlegen, dann wiederholen).
-> - Unlock: ring-client-api sendet `user_id: 0` ohne Request-`id`, python sendet `user_id: -1` (Default) mit zufälliger `id`. Wir senden `user_id: 0` mit `id`; ein Profil-Abruf ist nicht nötig. Python wertet `result.code == 0` als Erfolg, ring-client-api ignoriert die Antwort. Wir akzeptieren 2xx, solange kein `result.code` ungleich 0 kommt.
-> - Kein automatisches Wiederholen von Requests (OkHttp `retryOnConnectionFailure = false`), damit ein Refresh-Token nie doppelt benutzt wird.
+> **Verified in December 2026** (ring-client-api `356655a`, python-ring-doorbell `e71ae39`), implemented in `RingClient`:
+> - OAuth body as **JSON** like ring-client-api (python sends form-urlencoded, both work). Always send `2fa-support` and `2fa-code` (empty without a code), also when refreshing. `User-Agent: android:com.ringapp`.
+> - All API calls send `Authorization`, `hardware_id` and the same `User-Agent`.
+> - Wrong 2FA code: HTTP 400 with an `error` starting with `Verification Code`. Too many 2FA codes (max. 10 in 10 minutes): HTTP 400 with `error_description = "too many requests from dependency service"`.
+> - Session: ring-client-api only creates one when an API call returns 404 with the `hardware_id` in the body; python always creates one before fetching devices. `RingClient` does it like ring-client-api (create once, then retry).
+> - Unlock: ring-client-api sends `user_id: 0` without a request `id`, python sends `user_id: -1` (default) with a random `id`. We send `user_id: 0` with an `id`; no profile request is needed. Python treats `result.code == 0` as success, ring-client-api ignores the response. We accept 2xx as long as no `result.code` other than 0 comes back.
+> - No automatic request retries (OkHttp `retryOnConnectionFailure = false`), so a refresh token is never used twice.
 >
-> **Auf echter Hardware bestätigt** (Ring-Test 0.1.0, 2026-12-11, `intercom_handset_audio`, Direct Unlock):
-> - 2FA per SMS: 412 mit `tsv_state=sms`, danach 200 mit Code.
-> - `expires_in` = 14400 s (4 h) bei Login und Refresh.
-> - Refresh rotiert das Refresh-Token; Öffnen mit den neuen Tokens funktioniert.
-> - Keine Session nötig: `ring_devices` liefert direkt 200.
-> - Unlock mit `user_id: 0` öffnet die Tür, Antwort HTTP 200 mit `result.code = 0`, Dauer 1,2 bis 2,2 s.
+> **Confirmed on real hardware** (Ring test 0.1.0, 2026-12-11, `intercom_handset_audio`, Direct Unlock):
+> - 2FA by SMS: 412 with `tsv_state=sms`, then 200 with the code.
+> - `expires_in` = 14400 s (4 h) on login and refresh.
+> - Refresh rotates the refresh token; unlocking with the new tokens works.
+> - No session needed: `ring_devices` returns 200 directly.
+> - Unlock with `user_id: 0` opens the door, response HTTP 200 with `result.code = 0`, 1.2 to 2.2 s.
 
 ### Auth – `POST https://oauth.ring.com/oauth/token`
 
-- Passwort-Login: `grant_type=password`, `username`, `password`, `client_id=ring_official_android`, `scope=client`
+- Password login: `grant_type=password`, `username`, `password`, `client_id=ring_official_android`, `scope=client`
 - Refresh: `grant_type=refresh_token`, `refresh_token`, `client_id=ring_official_android`, `scope=client`
-- Header (laut ring-client-api): `hardware_id: <uuid>`, `2fa-support: true`, `2fa-code: <code oder leer>`, ein Android-artiger `User-Agent`
-- 2FA: Die erste Anfrage liefert **HTTP 412** mit Infos zur Zustellung (`tsv_state`: sms/email/totp, ggf. maskierte Telefonnummer). Danach dieselbe Anfrage mit dem Header `2fa-code` wiederholen.
-- Fehler: 400 (z. B. falscher 2FA-Code), 401 (falsche Zugangsdaten bzw. ungültiges Refresh-Token), 429 (Rate-Limit)
-- Hinweis: Neuere Versionen von ring-client-api verpacken das Refresh-Token als Base64-JSON `{ "rt": <token>, "hid": <hardware_id> }`. Das ist ein Wrapper der Bibliothek und nicht Teil der Ring-API. Wir speichern Token und `hardware_id` getrennt.
+- Headers (per ring-client-api): `hardware_id: <uuid>`, `2fa-support: true`, `2fa-code: <code or empty>`, an Android-like `User-Agent`
+- 2FA: the first request returns **HTTP 412** with delivery info (`tsv_state`: sms/email/totp, possibly a masked phone number). Then repeat the same request with the `2fa-code` header.
+- Errors: 400 (e.g. wrong 2FA code), 401 (wrong credentials or invalid refresh token), 429 (rate limit)
+- Note: newer versions of ring-client-api wrap the refresh token as Base64 JSON `{ "rt": <token>, "hid": <hardware_id> }`. That is a wrapper of the library, not part of the Ring API. We store token and `hardware_id` separately.
 
-### Session (prüfen, ob nötig)
+### Session (check whether needed)
 
-ring-client-api legt nach dem Login eine Session an: `POST https://api.ring.com/clients_api/session` mit `device.hardware_id`, `device.os = "android"` und Metadaten. Nur implementieren, wenn die folgenden Aufrufe ohne Session fehlschlagen.
+ring-client-api creates a session after login: `POST https://api.ring.com/clients_api/session` with `device.hardware_id`, `device.os = "android"` and metadata. Only implement it if the calls below fail without a session. (Confirmed not needed, see above; `RingClient` creates one only on the 404 described above.)
 
-### Geräte – `GET https://api.ring.com/clients_api/ring_devices`
+### Devices – `GET https://api.ring.com/clients_api/ring_devices`
 
-Header `Authorization: Bearer <access_token>`. Intercoms stehen im Array `other`, `kind` ist z. B. `intercom_handset_audio` oder `intercom_handset_video`. Relevant sind `id` und `description` (Name).
+Header `Authorization: Bearer <access_token>`. Intercoms are in the `other` array, `kind` is e.g. `intercom_handset_audio` or `intercom_handset_video`. Relevant are `id` and `description` (name).
 
 ### Unlock – `PUT https://api.ring.com/commands/v1/devices/{id}/device_rpc`
 
@@ -115,77 +115,84 @@ Header `Authorization: Bearer <access_token>`. Intercoms stehen im Array `other`
 }
 ```
 
-`user_id`: ring-client-api und python-ring-doorbell vergleichen. Falls nötig die Ring-User-ID aus `GET https://api.ring.com/clients_api/profile` holen und bei der Kopplung mitschicken.
+`user_id`: compare ring-client-api and python-ring-doorbell. If needed, fetch the Ring user ID from `GET https://api.ring.com/clients_api/profile` and send it along when pairing. (Not needed: `0` works, see above.)
 
-Erfolg: HTTP 2xx und ggf. die Antwort prüfen (Feld `result`), Format verifizieren.
+Success: HTTP 2xx, and check the response (field `result`) if present.
 
-## Unlock-Ablauf auf der Uhr
+## Unlock flow on the watch
 
-1. Activity startet (transparentes Theme, höchstens ein kleiner Fortschrittsindikator).
-2. Access-Token gültig? Sonst Refresh unter dem Mutex.
-3. PUT `device_rpc` mit 10 s Timeout.
-4. Bei 401: einmal refreshen und den Request wiederholen. Ein zweites 401 oder ein Refresh-Fehler mit 400/401 → `needsRepairing = true`.
-5. Haptik: kurz-kurz = Erfolg, lang = Fehler. Status in `/status` schreiben, dann `finish()`.
-6. Kein Netz → sofort Fehler-Haptik, kein Warten.
+1. The activity starts (transparent theme, at most a small progress indicator).
+2. Access token valid? Otherwise refresh under the mutex.
+3. PUT `device_rpc` with a 10 s timeout.
+4. On 401: refresh once and repeat the request. A second 401, or a refresh failing with 400/401 → `needsRepairing = true`.
+5. Haptics: short-short = success, long = error. Write the status to `/status`, then `finish()`.
+6. No network → error haptics immediately, no waiting.
 
-Tile und Komplikation starten nur diese Activity (LaunchAction bzw. PendingIntent) und enthalten keine eigene Netzwerklogik.
+Tile and complication only start this activity (LaunchAction or PendingIntent) and contain no network logic of their own.
 
-Bei `needsRepairing` zeigt die Uhr beim Öffnen statt der Haptik einen kurzen Hinweis „Am Handy neu einrichten“.
+With `needsRepairing` the watch shows a short hint "Set up again on the phone" instead of the haptics.
 
-## Regeln
+## Rules
 
-- **Tokens, Passwörter und 2FA-Codes niemals loggen**, auch nicht in Debug-Builds. Fehlermeldungen vor dem Speichern bereinigen.
-- Passwort und 2FA-Code nur im Speicher halten, niemals persistieren.
-- Keine Analytics, kein Crash-Reporting an Dritte.
-- Die Ring-API ist inoffiziell: Netzwerk-Code in einer Klasse `RingClient` kapseln, damit sich API-Änderungen an einer Stelle anpassen lassen.
-- Minimale Abhängigkeiten, minSdk passend zu Wear OS 4+ auf der Uhr.
+- **Never log tokens, passwords or 2FA codes**, not even in debug builds. Sanitize error messages before storing them.
+- Keep password and 2FA code in memory only, never persist them.
+- No analytics, no crash reporting to third parties.
+- The Ring API is unofficial: keep the network code in one class, `RingClient`, so API changes can be handled in one place.
+- Minimal dependencies, minSdk suitable for Wear OS 4+ on the watch.
 
-## Lizenz
+## Language and localization
 
-- Projekt: **GPL-3.0** (`LICENSE`) mit **Zusatzerlaubnis nach GPL §7** für Google Play-Dienste (Text in `README.md`, Abschnitt „License“). Die Zusatzerlaubnis ist nötig, weil `play-services-wearable` proprietär ist.
-- Fremde Teile und gebündelte Bibliotheken stehen in `THIRD_PARTY_NOTICES.md`; der Apache-2.0-Text liegt in `LICENSES/Apache-2.0.txt`. `Spake2.kt` und `Ed25519.kt` sind aus BoringSSL abgeleitet und tragen deshalb dessen Copyright-Kopf.
-- Neue Abhängigkeit → in `THIRD_PARTY_NOTICES.md` eintragen. Nur GPL-3.0-kompatible Lizenzen (Apache-2.0, MIT, BSD, LGPL …); `libadb-android` und Ähnliches bewusst nicht.
-- Die Handy-App zeigt alles unter „Diagnose → Open-Source-Lizenzen“; der Gradle-Task `copyLicenses` kopiert die Dateien beim Build nach `assets/licenses/`.
+- **Documentation, README and code comments: English.** New `CHANGELOG.md` entries and release notes: English. Older changelog entries stay in German.
+- **App UI: English by default, German if the device language is German.** All user-visible texts are string resources: `values/` = English, `values-de/` = German. Phone: `mobile/src/main/res/values*/strings_ui.xml`; watch: `wear/src/main/res/values*/strings.xml`. Every new text needs both languages (lint `MissingTranslation` fails otherwise).
+- **Diagnostic logs and reports: always English**, not translated. They are technical and must read the same regardless of the device language. The same applies to `RingException` messages and the status codes in `/status`.
+- In Compose use `stringResource`, not `LocalContext.current.getString` (lint `LocalContextGetResourceValueCall`); view models use `application.getString`.
 
-## Bekannte Einschränkung
+## License
 
-Ist das Intercom in Ring auf **Ring-to-Open** eingestellt, öffnet es nur während eines aktiven Anrufs vom Hauseingang. Direktes Entriegeln funktioniert nur im Modus **Direct Unlock**.
+- Project: **GPL-3.0** (`LICENSE`) with an **additional permission under GPL section 7** for Google Play services (text in `README.md`, section "License"). The permission is needed because `play-services-wearable` is proprietary.
+- Third-party parts and bundled libraries are listed in `THIRD_PARTY_NOTICES.md`; the Apache-2.0 text is in `LICENSES/Apache-2.0.txt`. `Spake2.kt` and `Ed25519.kt` are derived from BoringSSL and therefore carry its copyright header.
+- New dependency → add it to `THIRD_PARTY_NOTICES.md`. Only GPL-3.0-compatible licenses (Apache-2.0, MIT, BSD, LGPL …); deliberately no `libadb-android` or similar.
+- The phone app shows everything under "Diagnostics → Open source licenses"; the Gradle task `copyLicenses` copies the files to `assets/licenses/` at build time.
 
-## Entwicklung, Test und Release (wichtig)
+## Known limitation
 
-Der Nutzer hat **keinen PC**. Er testet ausschließlich mit Handy und Uhr. Daraus folgt:
+If the intercom is set to **Ring-to-Open** in the Ring app, it only opens during an active call from the building entrance. Direct unlocking only works in **Direct Unlock** mode.
 
-- **Keine Konsolen-Werkzeuge** als Testweg. Was gegen echte Hardware oder die echte Ring-API getestet werden muss, bekommt einen Diagnose-Bildschirm in der App.
-- **Jede App hat einen Diagnosebericht** (`DiagnosticReport` in `:shared`), den der Nutzer per „Bericht kopieren“ in die Zwischenablage legt und zurückschickt. Er ist die Debug-Grundlage. Der Bericht enthält nie Tokens, Passwörter oder 2FA-Codes; bekannte Geheimnisse werden zusätzlich geschwärzt. Ereignisse sind Zustandsänderungen und HTTP-Aufrufe (Methode, Pfad, Status, Dauer, Ring-`error`), keine Header oder Bodies.
-- **Installation über GitHub-Releases.** Das Repo ist privat und hat keinen In-App-Updater. Der Nutzer lädt `phone-x.y.z.apk` am Handy aus dem Release herunter (GitHub-App bzw. Browser, angemeldet).
-- **Uhr-App installiert die Handy-App per ADB** („Debugging über WLAN“ der Uhr, ohne Computer): Paket `mobile/.../adb/`, übernommen aus GalaxyTimerSync (`phone/.../adb/`, Stand `v1.0.0`, Layout der Seite nach dessen `WatchSetupActivity`; dort in `docs/ARCHITEKTUR.md` Abschnitt 3.7 beschrieben). mDNS-Suche, Kopplung per 6-stelligem Code (TLS 1.3 + SPAKE2), dann `cmd package install`. Die Uhr-APK desselben Build-Typs steckt als `assets/watch.apk` in der Handy-App (Gradle-Task `embedWatchApk*` in `mobile/build.gradle.kts`), weil das private Repo keinen anonymen Download erlaubt. Kopplung braucht Android 12+ auf dem Handy (`SSLSockets.exportKeyingMaterial`). `watch-x.y.z.apk` im Release bleibt für ADB vom Computer.
-- Uhr-App: `android_wear_capabilities` wird nur von den Play-Diensten gelesen, deshalb hält `wear/src/main/res/raw/keep.xml` die Ressource gegen den Resource-Shrinker fest (sonst findet das Handy die Uhr nicht; `verify.yml` prüft es). Das Handy fällt zusätzlich auf die direkt verbundene Uhr zurück.
-- Handy-App: `targetSdk` bewusst 36, nicht 37 (Android 17 kann den Zugriff aufs lokale Netz für Apps mit Ziel 37 an eine neue Berechtigung knüpfen; das würde mDNS und die ADB-Verbindung treffen).
-- Lokal im Container kann gebaut und auf der JVM getestet werden; ein Emulator steht nicht zur Verfügung (kein KVM).
+## Development, testing and release (important)
+
+The user has **no PC**. They test only with phone and watch. Therefore:
+
+- **No console tools** as a way of testing. Anything that has to be tested against real hardware or the real Ring API gets a diagnostic screen in the app.
+- **Every app has a diagnostic report** (`DiagnosticReport` in `:shared`) that the user copies to the clipboard via "Copy report" and sends back. It is the basis for debugging. The report never contains tokens, passwords or 2FA codes; known secrets are redacted in addition. Events are state changes and HTTP calls (method, path, status, duration, Ring `error`), no headers or bodies.
+- **Installation via GitHub releases.** The repo is private and has no in-app updater. The user downloads `phone-x.y.z.apk` on the phone from the release (GitHub app or browser, logged in).
+- **The phone app installs the watch app over ADB** (the watch's "Wireless debugging", no computer): package `mobile/.../adb/`, taken from GalaxyTimerSync (`phone/.../adb/`, release `v1.0.0`; screen layout follows its `WatchSetupActivity`; described there in `docs/ARCHITEKTUR.md` section 3.7). mDNS discovery, pairing with the 6-digit code (TLS 1.3 + SPAKE2), then `cmd package install`. The watch APK of the same build type ships inside the phone app as `assets/watch.apk` (Gradle task `embedWatchApk*` in `mobile/build.gradle.kts`), because the private repo allows no anonymous download. Pairing needs Android 12+ on the phone (`SSLSockets.exportKeyingMaterial`). `watch-x.y.z.apk` in the release stays for ADB from a computer.
+- Watch app: `android_wear_capabilities` is only read by Play services, so `wear/src/main/res/raw/keep.xml` protects the resource from the resource shrinker (otherwise the phone cannot find the watch; `verify.yml` checks it). The phone also falls back to the directly connected watch.
+- Phone app: `targetSdk` deliberately 36, not 37 (Android 17 may gate local network access for apps targeting 37 behind a new permission; that would hit mDNS and the ADB connection).
+- In the container you can build and run JVM tests; there is no emulator (no KVM).
 
 ### Release
 
-**Releases nur auf ausdrückliche Ansage des Nutzers.** Ohne Ansage: kein Versionssprung, keine Änderung an `.release-request.json`, kein Push und kein Merge nach `main`. Gearbeitet wird auf dem Feature-Branch.
+**Releases only when the user explicitly asks.** Without that: no version bump, no change to `.release-request.json`, no push and no merge to `main`. Work happens on the feature branch.
 
-1. `intercom.versionCode` (+1) und `intercom.versionName` in `gradle.properties` erhöhen.
-2. `CHANGELOG.md`: `## [Unveröffentlicht]` in `## [x.y.z]` umbenennen, neuen leeren Abschnitt anlegen. Der Abschnitt wird zur Release-Notiz.
-3. `.release-request.json` setzen (`enabled`, `version`, `prerelease`, eindeutige `request_id`).
-4. Merge nach `main` → `.github/workflows/release.yml` baut, signiert, prüft mit `apksigner` und veröffentlicht `phone-x.y.z.apk` und `watch-x.y.z.apk` als Release `vx.y.z`. Beide Apps haben immer dieselbe Version (das Protokoll ist nicht versioniert).
+1. Increase `intercom.versionCode` (+1) and `intercom.versionName` in `gradle.properties`.
+2. `CHANGELOG.md`: rename `## [Unreleased]` to `## [x.y.z]` and add a new empty `## [Unreleased]` section. That section becomes the release notes.
+3. Set `.release-request.json` (`enabled`, `version`, `prerelease`, unique `request_id`).
+4. Merge to `main` → `.github/workflows/release.yml` builds, signs, verifies with `apksigner` and publishes `phone-x.y.z.apk` and `watch-x.y.z.apk` as release `vx.y.z`. Both apps always share one version (the protocol is not versioned).
 
-`verify.yml` läuft bei jedem Push ohne Secrets (Tests + unsignierter Release-Build).
+`verify.yml` runs on every push without secrets (tests + unsigned release build).
 
-### Signatur
+### Signing
 
-- EC-Schlüssel (P-256) in `signing/release.jks`, Alias `release`, Store- und Key-Passwort identisch. `signing/` ist in `.gitignore` und darf nie eingecheckt werden.
-- Repository-Secrets: `SIGNING_KEY_BASE64` (Keystore als Base64) und `SIGNING_PASSWORD`. Eine Kopie beider Werte hat der Nutzer.
-- **Der Schlüssel darf sich nie ändern.** Android installiert Updates nur mit derselben Signatur, und der Data Layer verbindet nur gleich signierte Apps. Bei Verlust: beide Apps deinstallieren, neu installieren, neu koppeln.
+- EC key (P-256) in `signing/release.jks`, alias `release`, store and key password identical. `signing/` is in `.gitignore` and must never be committed.
+- Repository secrets: `SIGNING_KEY_BASE64` (keystore as Base64) and `SIGNING_PASSWORD`. The user has a copy of both values.
+- **The key must never change.** Android only installs updates with the same signature, and the Data Layer only connects apps signed the same way. If it is lost: uninstall both apps, install again, pair again.
 
-## Vorgeschlagene Reihenfolge
+## Suggested order
 
-1. ✅ `RingClient` + Debug-Screen in der Handy-App (Ring-Test): Login inkl. 2FA, Geräteliste, Refresh, Unlock, Diagnosebericht
-2. ✅ `:wear`: Token-Speicher (Keystore + DataStore), Mutex-Refresh, Unlock-Activity
-3. ✅ `:mobile`: Login-UI, Intercom-Auswahl, Kopplung per MessageClient inkl. Ack
-   - ✅ Installation der Uhr-APK vom Handy per ADB (aus GalaxyTimerSync übernommen)
-   - Auf Hardware bestätigt (2026-12-11, Handy 0.2.1, Uhr 0.2.0, Galaxy Watch Ultra 2 SM-L715F, Android 17): ADB-Kopplung und -Installation, Kopplung mit Ack in 0,8 s, Öffnen von der Uhr über WLAN (Ring-Antwort 1,8 s, `result.code=0`), Uhr-Bericht ans Handy. Offen: Refresh auf der Uhr nach Ablauf des Access-Tokens im Alltag, Öffnen über LTE und über das Handy (Bluetooth).
-4. Tile + Komplikation
-5. WorkManager-Refresh, Status-Sync, Re-Pairing-Flow
+1. ✅ `RingClient` + debug screen in the phone app (Ring test): login incl. 2FA, device list, refresh, unlock, diagnostic report
+2. ✅ `:wear`: token storage (Keystore + DataStore), mutex refresh, unlock activity
+3. ✅ `:mobile`: login UI, intercom choice, pairing via MessageClient incl. ack
+   - ✅ Installing the watch APK from the phone over ADB (taken from GalaxyTimerSync)
+   - Confirmed on hardware (2026-12-11, phone 0.2.1, watch 0.2.0, Galaxy Watch Ultra 2 SM-L715F, Android 17): ADB pairing and install, pairing with ack in 0.8 s, unlocking from the watch over Wi-Fi (Ring response 1.8 s, `result.code=0`), watch report to the phone. Open: refresh on the watch after the access token expires in daily use, unlocking over LTE and via the phone (Bluetooth).
+4. Tile + complication
+5. WorkManager refresh, status sync, re-pairing flow

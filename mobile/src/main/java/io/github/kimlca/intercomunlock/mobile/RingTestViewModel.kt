@@ -48,14 +48,15 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
         val events: List<DiagnosticLog.Event> = emptyList(),
     )
 
+    private val app = application
     private val log = DiagnosticLog()
     private val prefs = application.getSharedPreferences("diagnostics", Context.MODE_PRIVATE)
     val hardwareId: String = prefs.getString(KEY_HARDWARE_ID, null)
         ?: RingClient.newHardwareId().also { prefs.edit { putString(KEY_HARDWARE_ID, it) } }
 
     private val client = RingClient(
-        deviceModel = "Intercom Unlock (Handy-Test)",
-        onSessionCreated = { record("SESSION", "Ring hat eine Session verlangt, angelegt") },
+        deviceModel = "Intercom Unlock (phone test)",
+        onSessionCreated = { record("SESSION", "Ring required a session, created") },
         onExchange = { exchange ->
             log.add(exchange)
             publishEvents()
@@ -76,7 +77,7 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
     private val summary = linkedMapOf<String, String>()
 
     init {
-        record("APP", "Ring-Test geöffnet, hardware_id=$hardwareId")
+        record("APP", "Ring test opened, hardware_id=$hardwareId")
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -85,14 +86,14 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
 
     fun login(email: String, password: String) {
         if (email.isBlank() || password.isEmpty()) {
-            setStatus("Bitte E-Mail und Passwort eingeben.", error = true)
+            setStatus(app.getString(R.string.enter_email_password), error = true)
             return
         }
         this.email = email.trim()
         this.password = password
         this.lastCode = null
-        run("Anmeldung") {
-            record("LOGIN", "Passwort-Login gestartet")
+        run("Login") {
+            record("LOGIN", "Password login started")
             handleLogin(client.login(this.email!!, password, hardwareId))
         }
     }
@@ -101,18 +102,18 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
         val email = email
         val password = password
         if (email == null || password == null) {
-            setStatus("Bitte zuerst neu anmelden.", error = true)
+            setStatus(app.getString(R.string.login_again_first), error = true)
             _state.update { it.copy(phase = Phase.LOGGED_OUT) }
             return
         }
         val trimmed = code.trim()
         if (trimmed.isEmpty()) {
-            setStatus("Bitte den 2FA-Code eingeben.", error = true)
+            setStatus(app.getString(R.string.enter_2fa_code), error = true)
             return
         }
         lastCode = trimmed
         run("2FA") {
-            record("LOGIN", "Login mit 2FA-Code (${trimmed.length} Zeichen)")
+            record("LOGIN", "Login with 2FA code (${trimmed.length} characters)")
             handleLogin(client.login(email, password, hardwareId, trimmed))
         }
     }
@@ -120,56 +121,56 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
     fun requestNewCode() {
         val email = email
         val password = password ?: return
-        run("Neuer Code") {
-            record("LOGIN", "Neuer 2FA-Code angefordert")
+        run("New code") {
+            record("LOGIN", "New 2FA code requested")
             handleLogin(client.login(email!!, password, hardwareId))
         }
     }
 
     fun reloadIntercoms() {
         val current = tokens ?: return
-        run("Geräteliste") { loadIntercoms(current) }
+        run("Device list") { loadIntercoms(current) }
     }
 
     fun refreshTest() {
         val current = tokens ?: return
         run("Refresh") {
-            record("REFRESH", "Token-Refresh gestartet")
+            record("REFRESH", "Token refresh started")
             val renewed = client.refresh(current.refreshToken, hardwareId)
             replaceTokens(renewed)
             val rotated = renewed.refreshToken != current.refreshToken
-            record("REFRESH", "OK, Refresh-Token rotiert=$rotated, Access-Token gültig ${renewed.expiresInSeconds} s")
-            summary["Refresh"] = "OK, rotiert=$rotated, expires_in=${renewed.expiresInSeconds} s"
-            setStatus("Refresh ok. Refresh-Token rotiert: ${if (rotated) "ja" else "nein"}.")
+            record("REFRESH", "OK, refresh token rotated=$rotated, access token valid for ${renewed.expiresInSeconds} s")
+            summary["Refresh"] = "OK, rotated=$rotated, expires_in=${renewed.expiresInSeconds} s"
+            setStatus(app.getString(R.string.refresh_ok_rotated, app.getString(if (rotated) R.string.yes else R.string.no)))
         }
     }
 
     fun unlockTest(intercom: RingIntercom) {
         if (tokens == null) return
-        run("Öffnen") {
-            record("UNLOCK", "Öffnen von '${intercom.name}' (id=${intercom.id}) gestartet")
+        run("Unlock") {
+            record("UNLOCK", "Unlock of '${intercom.name}' (id=${intercom.id}) started")
             val resultCode = try {
                 client.unlock(tokens!!.accessToken, hardwareId, intercom.id)
             } catch (e: RingException.Unauthorized) {
                 // Same rule as on the watch: refresh once and retry.
-                record("UNLOCK", "401, refreshe einmal und versuche erneut")
+                record("UNLOCK", "401, refreshing once and retrying")
                 replaceTokens(client.refresh(tokens!!.refreshToken, hardwareId))
                 client.unlock(tokens!!.accessToken, hardwareId, intercom.id)
             }
-            val codeText = resultCode?.toString() ?: "nicht vorhanden"
+            val codeText = resultCode?.toString() ?: "none"
             record("UNLOCK", "OK, result.code=$codeText")
-            summary["Öffnen"] = "OK, result.code=$codeText (${intercom.kind})"
+            summary["Unlock"] = "OK, result.code=$codeText (${intercom.kind})"
             _state.update { it.copy(awaitingObservation = true) }
-            setStatus("Tür-Öffnen gesendet.")
+            setStatus(app.getString(R.string.unlock_sent))
         }
     }
 
     fun recordObservation(opened: Boolean) {
-        val text = if (opened) "Tür hat sich geöffnet" else "Tür hat sich NICHT geöffnet"
-        record("NUTZER", text)
-        summary["Beobachtung"] = text
+        val text = if (opened) "door opened" else "door did NOT open"
+        record("USER", text)
+        summary["Observation"] = text
         _state.update { it.copy(awaitingObservation = false) }
-        setStatus("Notiert: $text.")
+        setStatus(app.getString(R.string.noted, app.getString(if (opened) R.string.door_opened else R.string.door_not_opened)))
     }
 
     fun skipObservation() {
@@ -178,10 +179,10 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
 
     /** Drops tokens and credentials. The event log stays until the app is closed. */
     fun discard() {
-        record("APP", "Tokens und Zugangsdaten verworfen")
+        record("APP", "Tokens and credentials discarded")
         clearSecrets()
         _state.update { it.copy(phase = Phase.LOGGED_OUT, twoFactor = null, intercoms = emptyList()) }
-        setStatus("Tokens verworfen.")
+        setStatus(app.getString(R.string.tokens_discarded))
     }
 
     fun buildReport(): String {
@@ -189,14 +190,14 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
             getApplication<Application>().packageManager
                 .getPackageInfo(getApplication<Application>().packageName, 0).versionName
         }.getOrNull() ?: "?"
-        val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.GERMANY)
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.GERMANY)
+        val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT)
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
         return DiagnosticReport.build(
-            title = "Ring-Test",
+            title = "Ring test",
             header = listOf(
                 "App" to "$versionName (${BuildInfo.versionCode(getApplication())})",
-                "Handy" to "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE}/${Build.VERSION.SDK_INT}",
-                "Erstellt" to dateFormat.format(Date()),
+                "Phone" to "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE}/${Build.VERSION.SDK_INT}",
+                "Created" to dateFormat.format(Date()),
                 "hardware_id" to hardwareId,
                 "Status" to state.value.phase.name,
             ),
@@ -220,14 +221,14 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
         when (result) {
             is LoginResult.TwoFactorRequired -> {
                 val via = describe(result)
-                record("LOGIN", "2FA erforderlich: ${result.method ?: "unbekannt"}")
-                summary["2FA"] = result.method?.name ?: "unbekannt"
+                record("LOGIN", "2FA required: ${result.method ?: "unknown"}")
+                summary["2FA"] = result.method?.name ?: "unknown"
                 _state.update { it.copy(phase = Phase.AWAITING_CODE, twoFactor = result) }
-                setStatus("Code eingeben: $via")
+                setStatus(app.getString(R.string.enter_code_via, via))
             }
             is LoginResult.Success -> {
                 replaceTokens(result.tokens)
-                record("LOGIN", "OK, Access-Token gültig ${result.tokens.expiresInSeconds} s")
+                record("LOGIN", "OK, access token valid for ${result.tokens.expiresInSeconds} s")
                 summary["Login"] = "OK, expires_in=${result.tokens.expiresInSeconds} s"
                 _state.update { it.copy(phase = Phase.LOGGED_IN, twoFactor = null) }
                 loadIntercoms(result.tokens)
@@ -238,15 +239,15 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
     private suspend fun loadIntercoms(current: RingTokens) {
         val intercoms = client.listIntercoms(current.accessToken, hardwareId)
         record(
-            "GERÄTE",
-            if (intercoms.isEmpty()) "Keine Intercoms gefunden"
+            "DEVICES",
+            if (intercoms.isEmpty()) "No intercoms found"
             else intercoms.joinToString { "'${it.name}' id=${it.id} ${it.kind}" },
         )
-        summary["Intercoms"] = if (intercoms.isEmpty()) "keine" else intercoms.joinToString { it.kind }
+        summary["Intercoms"] = if (intercoms.isEmpty()) "none" else intercoms.joinToString { it.kind }
         _state.update { it.copy(intercoms = intercoms) }
         setStatus(
-            if (intercoms.isEmpty()) "Angemeldet, aber keine Intercoms im Account gefunden."
-            else "Angemeldet. ${intercoms.size} Intercom(s) gefunden.",
+            if (intercoms.isEmpty()) app.getString(R.string.logged_in_no_intercoms)
+            else app.getString(R.string.logged_in_intercoms, intercoms.size),
             error = intercoms.isEmpty(),
         )
     }
@@ -272,17 +273,17 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
             try {
                 block()
             } catch (e: RingException) {
-                record("FEHLER", "$action: ${e.javaClass.simpleName}: ${e.message}")
-                summary[action] = "FEHLER ${e.javaClass.simpleName}"
+                record("ERROR", "$action: ${e.javaClass.simpleName}: ${e.message}")
+                summary[action] = "ERROR ${e.javaClass.simpleName}"
                 if (e is RingException.InvalidTwoFactorCode) {
                     _state.update { it.copy(phase = Phase.AWAITING_CODE) }
                 }
                 setStatus(userMessage(e), error = true)
             } catch (e: Exception) {
                 // Unexpected: class name only, messages of foreign exceptions are not trusted.
-                record("FEHLER", "$action: unerwartet ${e.javaClass.name}")
-                summary[action] = "FEHLER ${e.javaClass.simpleName}"
-                setStatus("Unerwarteter Fehler (${e.javaClass.simpleName}). Bitte Bericht kopieren.", error = true)
+                record("ERROR", "$action: unexpected ${e.javaClass.name}")
+                summary[action] = "ERROR ${e.javaClass.simpleName}"
+                setStatus(app.getString(R.string.unexpected_error, e.javaClass.simpleName), error = true)
             } finally {
                 _state.update { it.copy(busy = false) }
             }
@@ -290,22 +291,23 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun userMessage(e: RingException): String = when (e) {
-        is RingException.Network -> "Keine Verbindung zu Ring. Internet prüfen."
-        is RingException.InvalidCredentials -> "E-Mail oder Passwort falsch."
-        is RingException.InvalidTwoFactorCode -> "2FA-Code falsch oder abgelaufen."
-        is RingException.RateLimited -> e.message ?: "Zu viele Anfragen."
-        is RingException.InvalidRefreshToken -> "Refresh-Token ungültig. Bitte neu anmelden."
-        is RingException.Unauthorized -> "Ring hat das Token abgelehnt."
-        is RingException.UnlockRejected -> "Intercom hat das Öffnen abgelehnt (Code ${e.resultCode}). Steht es auf „Direct Unlock“?"
-        is RingException.Http -> "Unerwartete Antwort von Ring (HTTP ${e.httpStatus})."
-        is RingException.InvalidResponse -> e.message ?: "Ungültige Antwort von Ring."
+        is RingException.Network -> app.getString(R.string.err_network)
+        is RingException.InvalidCredentials -> app.getString(R.string.err_credentials)
+        is RingException.InvalidTwoFactorCode -> app.getString(R.string.err_2fa)
+        is RingException.RateLimited -> e.retryAfterSeconds?.let { app.getString(R.string.err_rate_limited_in, it.toInt()) }
+            ?: app.getString(R.string.err_rate_limited)
+        is RingException.InvalidRefreshToken -> app.getString(R.string.err_refresh_invalid_test)
+        is RingException.Unauthorized -> app.getString(R.string.err_unauthorized)
+        is RingException.UnlockRejected -> app.getString(R.string.err_unlock_rejected_test, e.resultCode)
+        is RingException.Http -> app.getString(R.string.err_http, e.httpStatus)
+        is RingException.InvalidResponse -> app.getString(R.string.err_invalid_response)
     }
 
     private fun describe(result: LoginResult.TwoFactorRequired): String = when (result.method) {
-        TwoFactorMethod.SMS -> "per SMS an ${result.maskedPhone ?: "dein Telefon"} gesendet"
-        TwoFactorMethod.EMAIL -> "per E-Mail gesendet"
-        TwoFactorMethod.TOTP -> "aus deiner Authenticator-App"
-        null -> "per SMS oder E-Mail gesendet"
+        TwoFactorMethod.SMS -> app.getString(R.string.via_sms, result.maskedPhone ?: app.getString(R.string.your_phone))
+        TwoFactorMethod.EMAIL -> app.getString(R.string.via_email)
+        TwoFactorMethod.TOTP -> app.getString(R.string.via_totp)
+        null -> app.getString(R.string.via_unknown)
     }
 
     private fun record(category: String, message: String) {

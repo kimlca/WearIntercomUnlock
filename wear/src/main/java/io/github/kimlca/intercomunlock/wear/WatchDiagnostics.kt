@@ -24,7 +24,7 @@ class WatchDiagnostics(context: Context) {
                 log.restore(WearProtocol.json.decodeFromString(DiagnosticLog.Snapshot.serializer(), file.readText()))
             }
         } catch (e: Exception) {
-            log.add("DIAGNOSE", "Altes Protokoll nicht lesbar: ${e.javaClass.simpleName}")
+            log.add("DIAGNOSTICS", "Old log not readable: ${e.javaClass.simpleName}")
         }
     }
 
@@ -55,26 +55,26 @@ class WatchDiagnostics(context: Context) {
         credentials: WatchCredentials?,
         network: String,
     ): String {
-        val dateTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.GERMANY)
-        val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.GERMANY)
+        val dateTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+        val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT)
         fun at(ms: Long?) = ms?.let { dateTime.format(Date(it)) } ?: "-"
         val snapshot = log.snapshot()
         return DiagnosticReport.build(
-            title = "Uhr",
+            title = "Watch",
             header = listOf(
                 "App" to appVersion,
-                "Uhr" to "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE}/${Build.VERSION.SDK_INT}",
-                "Erstellt" to dateTime.format(Date()),
-                "Netzwerk" to network,
+                "Watch" to "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE}/${Build.VERSION.SDK_INT}",
+                "Created" to dateTime.format(Date()),
+                "Network" to network,
             ),
             summary = listOf(
-                "Gekoppelt" to if (credentials == null) "nein" else "ja, '${credentials.deviceName}' (id=${credentials.deviceId})",
+                "Paired" to if (credentials == null) "no" else "yes, '${credentials.deviceName}' (id=${credentials.deviceId})",
                 "hardware_id" to (credentials?.hardwareId ?: "-"),
-                "Neu einrichten nötig" to if (status.needsRepairing) "JA" else "nein",
-                "Access-Token gültig bis" to at(credentials?.accessTokenExpiresAt),
-                "Refresh-Token erneuert" to at(credentials?.refreshTokenRenewedAt),
-                "Letztes Öffnen" to "${at(status.lastUnlockAt)} ${status.lastUnlockResult ?: ""}".trim(),
-                "Letzter Fehler" to (status.lastError ?: "-"),
+                "Needs re-pairing" to if (status.needsRepairing) "YES" else "no",
+                "Access token valid until" to at(credentials?.accessTokenExpiresAt),
+                "Refresh token renewed" to at(credentials?.refreshTokenRenewedAt),
+                "Last unlock" to "${at(status.lastUnlockAt)} ${status.lastUnlockResult ?: ""}".trim(),
+                "Last error" to (status.lastError ?: "-"),
             ),
             events = snapshot.events,
             droppedEvents = snapshot.dropped,

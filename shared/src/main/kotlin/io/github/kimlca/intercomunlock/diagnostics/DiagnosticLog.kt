@@ -61,7 +61,7 @@ class DiagnosticLog(
     companion object {
         fun describe(exchange: HttpExchange): String = buildString {
             append(exchange.method).append(' ').append(exchange.path).append(" -> ")
-            append(exchange.status?.toString() ?: "kein Response (${exchange.networkError})")
+            append(exchange.status?.toString() ?: "no response (${exchange.networkError})")
             append(" (").append(exchange.durationMs).append(" ms)")
             exchange.ringError?.let { append(" error=").append(it) }
         }

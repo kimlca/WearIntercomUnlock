@@ -28,7 +28,7 @@ class UnlockActivity : Activity() {
         showProgress()
 
         val graph = graph
-        val unlock = graph.unlockAsync("App")
+        val unlock = graph.unlockAsync("app")
         graph.appScope.launch {
             val result = unlock.await()
             runOnUiThread { onResult(result) }
@@ -45,8 +45,8 @@ class UnlockActivity : Activity() {
                 graph.vibrate(success = false)
                 finishNow()
             }
-            UnlockResult.NotPaired -> showMessage("Nicht eingerichtet.\nAm Handy koppeln.")
-            UnlockResult.NeedsRepairing -> showMessage("Am Handy neu einrichten.")
+            UnlockResult.NotPaired -> showMessage(getString(R.string.not_paired))
+            UnlockResult.NeedsRepairing -> showMessage(getString(R.string.needs_repairing))
         }
     }
 

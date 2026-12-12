@@ -41,7 +41,7 @@ internal object AdbPairing {
     private const val EXPORTED_KEY_LABEL = "adb-label\u0000"
     private const val EXPORTED_KEY_SIZE = 64
 
-    class WrongCodeException : IOException("Kopplungscode falsch oder abgelaufen")
+    class WrongCodeException : IOException("Pairing code wrong or expired")
 
     /**
      * Pairs with adbd at [host]:[port] using the 6-digit [code] shown on the watch.
@@ -58,7 +58,7 @@ internal object AdbPairing {
             tls.use {
                 tls.startHandshake()
                 val exported = SSLSockets.exportKeyingMaterial(tls, EXPORTED_KEY_LABEL, null, EXPORTED_KEY_SIZE)
-                    ?: throw IOException("TLS-Schlüsselexport nicht verfügbar")
+                    ?: throw IOException("TLS key export not available")
                 exchange(
                     tls.inputStream, tls.outputStream,
                     code.toByteArray(Charsets.UTF_8) + exported,
@@ -84,7 +84,7 @@ internal object AdbPairing {
         publicKey.copyInto(peerInfo, 1)
         writePacket(writer, TYPE_PEER_INFO, cipher.encrypt(peerInfo))
         val theirs = cipher.decrypt(readPacket(reader, TYPE_PEER_INFO)) ?: throw WrongCodeException()
-        if (theirs.size != PEER_INFO_SIZE) throw IOException("Unerwartete Antwort beim Koppeln")
+        if (theirs.size != PEER_INFO_SIZE) throw IOException("Unexpected answer while pairing")
     }
 
     private fun writePacket(out: DataOutputStream, type: Int, payload: ByteArray) {

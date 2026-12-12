@@ -150,14 +150,14 @@ class RingClient(
 
     private fun parseTokens(body: String): RingTokens {
         val json = parseJson(body) as? JsonObject
-            ?: throw RingException.InvalidResponse("Token-Antwort ist kein JSON-Objekt")
+            ?: throw RingException.InvalidResponse("token response is not a JSON object")
         val accessToken = json.string("access_token")
         val refreshToken = json.string("refresh_token")
         val expiresIn = (json["expires_in"] as? JsonPrimitive)?.longOrNull
         // Never hand out a response without a refresh token: storing it would lose the working one.
-        if (accessToken.isNullOrEmpty()) throw RingException.InvalidResponse("access_token fehlt")
-        if (refreshToken.isNullOrEmpty()) throw RingException.InvalidResponse("refresh_token fehlt")
-        if (expiresIn == null || expiresIn <= 0) throw RingException.InvalidResponse("expires_in fehlt")
+        if (accessToken.isNullOrEmpty()) throw RingException.InvalidResponse("access_token missing")
+        if (refreshToken.isNullOrEmpty()) throw RingException.InvalidResponse("refresh_token missing")
+        if (expiresIn == null || expiresIn <= 0) throw RingException.InvalidResponse("expires_in missing")
         return RingTokens(accessToken, refreshToken, expiresIn)
     }
 
@@ -195,7 +195,7 @@ class RingClient(
             hardwareId,
         )
         val json = parseJson(result.body) as? JsonObject
-            ?: throw RingException.InvalidResponse("Geräteliste ist kein JSON-Objekt")
+            ?: throw RingException.InvalidResponse("device list is not a JSON object")
         val others = json["other"] as? JsonArray ?: return emptyList()
         return others.mapNotNull { element ->
             val device = element as? JsonObject ?: return@mapNotNull null

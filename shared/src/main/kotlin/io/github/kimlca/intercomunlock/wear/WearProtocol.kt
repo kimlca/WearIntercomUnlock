@@ -99,7 +99,7 @@ data class WatchStatus(
     val paired: Boolean,
     val deviceName: String? = null,
     val lastUnlockAt: Long? = null,
-    /** e.g. "OK", "FEHLER Network", "NEEDS_REPAIRING" */
+    /** Code, not localized: "OK", "NOT_PAIRED", "NEEDS_REPAIRING" or "ERROR <exception class>". */
     val lastUnlockResult: String? = null,
     val lastError: String? = null,
     val refreshTokenRenewedAt: Long? = null,

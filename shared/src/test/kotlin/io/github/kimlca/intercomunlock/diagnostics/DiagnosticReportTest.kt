@@ -27,7 +27,7 @@ class DiagnosticReportTest {
             DiagnosticLog.describe(HttpExchange("POST", "/oauth/token", 412, 230, null, null)),
         )
         assertEquals(
-            "GET /clients_api/ring_devices -> kein Response (UnknownHostException) (5 ms)",
+            "GET /clients_api/ring_devices -> no response (UnknownHostException) (5 ms)",
             DiagnosticLog.describe(HttpExchange("GET", "/clients_api/ring_devices", null, 5, "UnknownHostException", null)),
         )
         assertEquals(
@@ -52,10 +52,10 @@ class DiagnosticReportTest {
             INTERCOM UNLOCK | RING-TEST v1
             App: 0.1.0 (1)
 
-            ERGEBNIS
+            SUMMARY
             Login: OK
 
-            EREIGNISSE (1)
+            EVENTS (1)
             12:00:00.000 LOGIN ok
 
             """.trimIndent(),

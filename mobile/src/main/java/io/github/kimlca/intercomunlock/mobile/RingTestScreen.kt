@@ -56,6 +56,7 @@ import io.github.kimlca.intercomunlock.ring.RingIntercom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.res.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,8 +74,8 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ring-Test (nur Handy)") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("‹ Zurück") } },
+                title = { Text(stringResource(R.string.ring_test_phone_only)) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.back)) } },
             )
         },
     ) { padding ->
@@ -85,8 +86,7 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
         ) {
             item {
                 Text(
-                    "Testet Login, 2FA, Geräteliste, Token-Refresh und Öffnen direkt gegen Ring. " +
-                        "Tokens bleiben nur im Speicher. Am Ende „Bericht kopieren“ und den Text zurückschicken.",
+                    stringResource(R.string.ring_test_intro),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -97,34 +97,34 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
 
             when (state.phase) {
                 Phase.LOGGED_OUT -> item {
-                    Section("1. Anmelden") {
+                    Section(stringResource(R.string.rt_step_login)) {
                         OutlinedTextField(
                             value = email,
                             onValueChange = { email = it },
-                            label = { Text("Ring-E-Mail") },
+                            label = { Text(stringResource(R.string.ring_email)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
                         )
                         OutlinedSecureTextField(
                             state = password,
-                            label = { Text("Passwort") },
+                            label = { Text(stringResource(R.string.password)) },
                             modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
                         )
                         Button(
                             onClick = { viewModel.login(email, password.text.toString()) },
                             enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Anmelden") }
+                        ) { Text(stringResource(R.string.log_in)) }
                     }
                 }
 
                 Phase.AWAITING_CODE -> item {
-                    Section("2. Bestätigungscode") {
+                    Section(stringResource(R.string.rt_step_code)) {
                         OutlinedTextField(
                             value = code,
                             onValueChange = { code = it },
-                            label = { Text("2FA-Code") },
+                            label = { Text(stringResource(R.string.code_2fa)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             // A one-time code, not a password: no "save password" offer from password managers.
@@ -137,13 +137,13 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
                             },
                             enabled = !state.busy,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Code bestätigen") }
+                        ) { Text(stringResource(R.string.confirm_code)) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = viewModel::requestNewCode, enabled = !state.busy) {
-                                Text("Neuen Code anfordern")
+                                Text(stringResource(R.string.request_new_code))
                             }
                             TextButton(onClick = viewModel::discard, enabled = !state.busy) {
-                                Text("Abbrechen")
+                                Text(stringResource(R.string.cancel))
                             }
                         }
                     }
@@ -151,9 +151,9 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
 
                 Phase.LOGGED_IN -> {
                     item {
-                        Section("3. Intercoms") {
+                        Section(stringResource(R.string.rt_step_intercoms)) {
                             if (state.intercoms.isEmpty()) {
-                                Text("Keine Intercoms gefunden.")
+                                Text(stringResource(R.string.no_intercoms_found))
                             }
                             state.intercoms.forEach { intercom ->
                                 IntercomRow(intercom, enabled = !state.busy) { confirmUnlock = intercom }
@@ -162,21 +162,20 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
                                 onClick = viewModel::reloadIntercoms,
                                 enabled = !state.busy,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Geräteliste neu laden") }
+                            ) { Text(stringResource(R.string.reload_devices)) }
                         }
                     }
                     item {
-                        Section("4. Token") {
+                        Section(stringResource(R.string.rt_step_token)) {
                             Text(
-                                "Holt neue Tokens. Ring macht das alte Refresh-Token dabei ungültig, " +
-                                    "das ist hier unkritisch.",
+                                stringResource(R.string.token_refresh_info),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             OutlinedButton(
                                 onClick = viewModel::refreshTest,
                                 enabled = !state.busy,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Token-Refresh testen") }
+                            ) { Text(stringResource(R.string.test_token_refresh)) }
                             OutlinedButton(
                                 onClick = {
                                     viewModel.discard()
@@ -184,27 +183,27 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
                                 },
                                 enabled = !state.busy,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Abmelden und Tokens verwerfen") }
+                            ) { Text(stringResource(R.string.logout_discard)) }
                         }
                     }
                 }
             }
 
             item {
-                Section("Diagnose") {
+                Section(stringResource(R.string.section_diagnostics)) {
                     Button(
                         onClick = { copyReport(context, viewModel.buildReport()) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Bericht kopieren") }
+                    ) { Text(stringResource(R.string.copy_report)) }
                     Text(
-                        "Der Bericht enthält keine Passwörter, Codes oder Tokens, aber deine Intercom-Namen.",
+                        stringResource(R.string.report_privacy_ring),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
 
-            item { Text("Ereignisse", style = MaterialTheme.typography.titleSmall) }
-            val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.GERMANY)
+            item { Text(stringResource(R.string.events), style = MaterialTheme.typography.titleSmall) }
+            val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
             items(state.events.asReversed()) { event ->
                 Text(
                     "${timeFormat.format(Date(event.timeMs))} ${event.category} ${event.message}",
@@ -219,25 +218,25 @@ fun RingTestScreen(onBack: () -> Unit, viewModel: RingTestViewModel = viewModel(
     confirmUnlock?.let { intercom ->
         AlertDialog(
             onDismissRequest = { confirmUnlock = null },
-            title = { Text("Tür öffnen?") },
-            text = { Text("„${intercom.name}“ wird jetzt wirklich entriegelt.") },
+            title = { Text(stringResource(R.string.open_door_question)) },
+            text = { Text(stringResource(R.string.door_will_unlock, intercom.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmUnlock = null
                     viewModel.unlockTest(intercom)
-                }) { Text("Öffnen") }
+                }) { Text(stringResource(R.string.open)) }
             },
-            dismissButton = { TextButton(onClick = { confirmUnlock = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { confirmUnlock = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
     if (state.awaitingObservation) {
         AlertDialog(
             onDismissRequest = viewModel::skipObservation,
-            title = { Text("Hat sich die Tür geöffnet?") },
-            text = { Text("Deine Antwort kommt mit in den Bericht.") },
-            confirmButton = { TextButton(onClick = { viewModel.recordObservation(true) }) { Text("Ja") } },
-            dismissButton = { TextButton(onClick = { viewModel.recordObservation(false) }) { Text("Nein") } },
+            title = { Text(stringResource(R.string.did_door_open)) },
+            text = { Text(stringResource(R.string.answer_in_report)) },
+            confirmButton = { TextButton(onClick = { viewModel.recordObservation(true) }) { Text(stringResource(R.string.yes)) } },
+            dismissButton = { TextButton(onClick = { viewModel.recordObservation(false) }) { Text(stringResource(R.string.no)) } },
         )
     }
 }
@@ -291,12 +290,12 @@ private fun IntercomRow(intercom: RingIntercom, enabled: Boolean, onUnlock: () -
             Text(intercom.name, style = MaterialTheme.typography.bodyLarge)
             Text("${intercom.kind} · id ${intercom.id}", style = MaterialTheme.typography.bodySmall)
         }
-        Button(onClick = onUnlock, enabled = enabled) { Text("Öffnen testen") }
+        Button(onClick = onUnlock, enabled = enabled) { Text(stringResource(R.string.test_unlock)) }
     }
 }
 
 internal fun copyReport(context: Context, report: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Intercom Unlock Diagnose", report))
-    Toast.makeText(context, "Bericht kopiert", Toast.LENGTH_SHORT).show()
+    clipboard.setPrimaryClip(ClipData.newPlainText("Intercom Unlock diagnostics", report))
+    Toast.makeText(context, context.getString(R.string.report_copied), Toast.LENGTH_SHORT).show()
 }

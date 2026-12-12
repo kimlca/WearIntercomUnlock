@@ -34,7 +34,7 @@ class WatchApp : Application() {
 val Context.graph: WatchGraph get() = (applicationContext as WatchApp).graph
 
 /** Thrown into [RingException.Network] when the watch has no network at all. */
-class NoNetworkException : IOException("Kein Netzwerk")
+class NoNetworkException : IOException("No network")
 
 /**
  * Process-wide singletons. There must be exactly one [TokenManager] per process, because its
@@ -46,8 +46,8 @@ class WatchGraph(private val context: Context) {
 
     val diagnostics = WatchDiagnostics(context)
     private val client = RingClient(
-        deviceModel = "Intercom Unlock (Uhr)",
-        onSessionCreated = { diagnostics.add("SESSION", "Ring hat eine Session verlangt, angelegt") },
+        deviceModel = "Intercom Unlock (watch)",
+        onSessionCreated = { diagnostics.add("SESSION", "Ring required a session, created") },
         onExchange = diagnostics::add,
     )
     private val store = EncryptedCredentialStore(context) { diagnostics.add("SPEICHER", it) }
@@ -74,7 +74,7 @@ class WatchGraph(private val context: Context) {
 
     @SuppressLint("ApplySharedPref")
     private suspend fun performUnlock(trigger: String): UnlockResult {
-        diagnostics.add("UNLOCK", "Gestartet ($trigger), Netzwerk: ${networkDescription()}")
+        diagnostics.add("UNLOCK", "Started ($trigger), network: ${networkDescription()}")
         val result = if (!hasNetwork()) {
             UnlockResult.Failed(RingException.Network(NoNetworkException()))
         } else {
@@ -82,13 +82,13 @@ class WatchGraph(private val context: Context) {
         }
         val (resultText, error) = when (result) {
             is UnlockResult.Success -> "OK" to null
-            UnlockResult.NotPaired -> "NICHT_GEKOPPELT" to null
-            UnlockResult.NeedsRepairing -> "NEU_EINRICHTEN" to "Ring hat die Anmeldung abgelehnt"
-            is UnlockResult.Failed -> "FEHLER ${result.error.javaClass.simpleName}" to result.error.message
+            UnlockResult.NotPaired -> "NOT_PAIRED" to null
+            UnlockResult.NeedsRepairing -> "NEEDS_REPAIRING" to "Ring rejected the login"
+            is UnlockResult.Failed -> "ERROR ${result.error.javaClass.simpleName}" to result.error.message
         }
         diagnostics.add(
             "UNLOCK",
-            "Ergebnis: $resultText" + ((result as? UnlockResult.Success)?.let { ", result.code=${it.resultCode}" } ?: ""),
+            "Result: $resultText" + ((result as? UnlockResult.Success)?.let { ", result.code=${it.resultCode}" } ?: ""),
         )
         // commit(): we are on Dispatchers.IO and want the status on disk before reporting it.
         statusPrefs.edit()
@@ -125,7 +125,7 @@ class WatchGraph(private val context: Context) {
         val ok = withTimeoutOrNull(5_000) {
             runCatching { Wearable.getDataClient(context).putDataItem(request).await() }.isSuccess
         }
-        if (ok != true) diagnostics.add("STATUS", "Status an Handy nicht gesendet (${if (ok == null) "Timeout" else "Fehler"})")
+        if (ok != true) diagnostics.add("STATUS", "Status not sent to phone (${if (ok == null) "timeout" else "error"})")
     }
 
     suspend fun buildReport(): String =
@@ -139,15 +139,15 @@ class WatchGraph(private val context: Context) {
 
     fun networkDescription(): String {
         val cm = context.getSystemService(ConnectivityManager::class.java)
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "keins"
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "none"
         val transport = when {
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "WLAN"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "LTE"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> "Bluetooth (Handy)"
-            else -> "anderes"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> "Bluetooth (phone)"
+            else -> "other"
         }
         val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        return "$transport${if (validated) "" else ", nicht validiert"}"
+        return "$transport${if (validated) "" else ", not validated"}"
     }
 
     fun vibrate(success: Boolean) {

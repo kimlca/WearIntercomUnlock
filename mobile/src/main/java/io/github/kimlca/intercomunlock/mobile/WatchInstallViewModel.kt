@@ -122,7 +122,7 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
         val endpoint = state.value.pairing ?: return
         if (code.length != 6 || state.value.busy) return
         setBusy(true)
-        append("Kopple mit ${endpoint.address} …")
+        append(app.getString(R.string.log_pairing_with, endpoint.address))
         viewModelScope.launch {
             try {
                 withContext(adbDispatcher) {
@@ -130,16 +130,16 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
                 }
                 prefs.edit { putString(PREF_HOST, endpoint.host) }
                 _state.update { it.copy(selectedHost = endpoint.host) }
-                append("Gekoppelt. Die Uhr zeigt „$PAIRING_NAME“ unter den gekoppelten Geräten.")
-                PhoneLog.add("ADB", "Kopplung mit der Uhr erfolgreich")
-                if (state.value.connect == null) append("Warte auf den Verbindungsport der Uhr …")
+                append(app.getString(R.string.log_paired, PAIRING_NAME))
+                PhoneLog.add("ADB", "Pairing with the watch succeeded")
+                if (state.value.connect == null) append(app.getString(R.string.log_waiting_port))
                 checkedAddress = null
             } catch (e: AdbPairing.WrongCodeException) {
-                append("Code falsch oder abgelaufen. Auf der Uhr erneut „Neues Gerät koppeln“ öffnen.")
-                PhoneLog.add("ADB", "Kopplung: Code falsch oder abgelaufen")
+                append(app.getString(R.string.log_wrong_code))
+                PhoneLog.add("ADB", "Pairing: code wrong or expired")
             } catch (e: Exception) {
-                append("Koppeln fehlgeschlagen: ${describe(e)}")
-                PhoneLog.add("ADB", "Kopplung fehlgeschlagen: ${e.javaClass.simpleName}")
+                append(app.getString(R.string.log_pairing_failed, describe(e)))
+                PhoneLog.add("ADB", "Pairing failed: ${e.javaClass.simpleName}")
             } finally {
                 setBusy(false)
                 onEndpointsChanged()
@@ -152,24 +152,24 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
         if (state.value.busy) return
         setBusy(true)
         checkGeneration++
-        append("Verbinde mit ${endpoint.address} …")
+        append(app.getString(R.string.log_connecting, endpoint.address))
         viewModelScope.launch {
             try {
                 withContext(adbDispatcher) {
                     AdbClient.connect(endpoint.host, endpoint.port, identity).use { adb ->
-                        ui { connected(endpoint, adb.model); append("Verbunden mit ${adb.model ?: "der Uhr"}.") }
+                        ui { connected(endpoint, adb.model); append(app.getString(R.string.log_connected_to, adb.model ?: app.getString(R.string.the_watch))) }
                         install(adb)
                     }
                 }
-                append("Fertig. Auf der Uhr „Debugging über WLAN“ jetzt wieder ausschalten, das spart Akku.")
+                append(app.getString(R.string.log_done))
             } catch (e: AdbClient.NotPairedException) {
-                append("Die Uhr kennt dieses Handy noch nicht. Auf der Uhr „Neues Gerät koppeln“ öffnen und den Code eingeben.")
+                append(app.getString(R.string.log_not_paired))
                 checkedAddress = endpoint.address
                 showLink(Link.NOT_PAIRED, endpoint.address)
-                PhoneLog.add("ADB", "Installation: Uhr kennt das Handy nicht (nicht gekoppelt)")
+                PhoneLog.add("ADB", "Install: the watch does not know this phone (not paired)")
             } catch (e: Exception) {
-                append("Fehlgeschlagen: ${describe(e)}")
-                PhoneLog.add("ADB", "Installation fehlgeschlagen: ${e.javaClass.simpleName}")
+                append(app.getString(R.string.log_failed, describe(e)))
+                PhoneLog.add("ADB", "Install failed: ${e.javaClass.simpleName}")
                 // Check again whether the connection itself still works.
                 checkedAddress = null
             } finally {
@@ -185,10 +185,10 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
         val before = WatchInstallCommands.installedVersion(adb)
         val own = "${BuildInfo.versionName(app)} (${BuildInfo.versionCode(app)})"
         ui {
-            append(if (before == null) "Uhr-App ist noch nicht installiert." else "Auf der Uhr: ${before.versionName} (${before.versionCode}).")
-            append("Installiere $own …")
+            append(if (before == null) app.getString(R.string.log_not_installed) else app.getString(R.string.log_on_watch_version, before.versionName ?: "?", before.versionCode?.toString() ?: "?"))
+            append(app.getString(R.string.log_installing, own))
         }
-        PhoneLog.add("ADB", "Installiere Uhr-App $own, vorher ${before?.let { "${it.versionName} (${it.versionCode})" } ?: "nicht installiert"}")
+        PhoneLog.add("ADB", "Installing watch app $own, before: ${before?.let { "${it.versionName} (${it.versionCode})" } ?: "not installed"}")
         val apk = File(app.cacheDir, "watch-adb.apk")
         try {
             app.assets.open(WATCH_APK_ASSET).use { input -> apk.outputStream().use { input.copyTo(it) } }
@@ -207,12 +207,12 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
             if (!answer.startsWith("Success")) {
                 // The installer's answer names the reason, e.g. INSTALL_FAILED_UPDATE_INCOMPATIBLE
                 // (different signature) or INSTALL_FAILED_VERSION_DOWNGRADE.
-                PhoneLog.add("ADB", "Installation abgelehnt: ${answer.lineSequence().first().take(160)}")
-                throw IllegalStateException("Installation abgelehnt: $answer")
+                PhoneLog.add("ADB", "Install rejected: ${answer.lineSequence().first().take(160)}")
+                throw IllegalStateException("Install rejected: $answer")
             }
             val after = WatchInstallCommands.installedVersion(adb)
-            PhoneLog.add("ADB", "Uhr-App installiert, jetzt ${after?.versionName} (${after?.versionCode})")
-            ui { append("✓ Uhr-App ${after?.versionName ?: ""} installiert. Jetzt auf dem Startbildschirm „Uhr koppeln“.") }
+            PhoneLog.add("ADB", "Watch app installed, now ${after?.versionName} (${after?.versionCode})")
+            ui { append(app.getString(R.string.log_installed, after?.versionName.orEmpty())) }
         } finally {
             apk.delete()
         }
@@ -247,7 +247,7 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
     private fun connected(endpoint: AdbDiscovery.Endpoint, model: String?) {
         checkedAddress = endpoint.address
         checkGeneration++
-        showLink(Link.CONNECTED, "${model ?: "Uhr"} · ${endpoint.address}")
+        showLink(Link.CONNECTED, "${model ?: app.getString(R.string.watch_word)} · ${endpoint.address}")
     }
 
     private fun showLink(link: Link, detail: String? = null) {
@@ -271,7 +271,7 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
         // Seen right after switching on Wireless debugging: the watch's Wi-Fi or screen
         // was still asleep. A second try usually works.
         is SocketTimeoutException, is ConnectException, is NoRouteToHostException ->
-            "Die Uhr antwortet nicht. Bildschirm der Uhr anlassen, kurz warten und erneut versuchen."
+            app.getString(R.string.watch_not_answering)
         else -> error.message ?: error.javaClass.simpleName
     }
 

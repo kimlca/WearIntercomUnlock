@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.kimlca.intercomunlock.mobile.WatchInstallViewModel.Link
 import io.github.kimlca.intercomunlock.mobile.adb.AdbDiscovery
+import androidx.compose.ui.res.stringResource
 
 /**
  * "Uhr per WLAN einrichten". Layout follows GalaxyTimerSync v1.0.0 (WatchSetupActivity):
@@ -74,13 +75,12 @@ internal fun WatchInstallScreen(viewModel: WatchInstallViewModel = viewModel()) 
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Header("Uhr per WLAN einrichten")
+            Header(stringResource(R.string.setup_watch_wifi))
 
             if (!state.supported) {
                 SetupCard {
                     Text(
-                        "Dafür braucht das Handy Android 12 oder neuer. Die Uhr lässt sich weiter " +
-                            "per Computer und adb einrichten (watch-x.y.z.apk aus dem Release).",
+                        stringResource(R.string.needs_android_12),
                         color = WARNING,
                     )
                 }
@@ -89,37 +89,32 @@ internal fun WatchInstallScreen(viewModel: WatchInstallViewModel = viewModel()) 
 
             LinkCard(state.link, state.linkDetail, onClick = viewModel::recheck)
 
-            SectionTitle("1 · AUF DER UHR")
+            SectionTitle(stringResource(R.string.sec_on_watch))
             SetupCard {
                 Text(
-                    "Uhr und Handy ins selbe WLAN. Auf der Uhr:\n" +
-                        "• Einstellungen → Info zur Uhr → Software → 7× auf „Softwareversion“ tippen " +
-                        "(Entwickleroptionen, nur einmal nötig)\n" +
-                        "• Einstellungen → Entwickleroptionen → „ADB-Debugging“ an und „Debugging über WLAN“ an\n" +
-                        "• Darin „Neues Gerät koppeln“ öffnen und offen lassen\n\n" +
-                        "Adresse und Port sucht die App selbst. Du gibst nur den Code ein. " +
-                        "Ist die Uhr schon gekoppelt, reicht „Debugging über WLAN“ an.",
+                    stringResource(R.string.watch_instructions),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            SectionTitle("2 · KOPPELN")
+            SectionTitle(stringResource(R.string.sec_pair))
             SetupCard {
                 val pairing = state.pairing
                 val connect = state.connect
                 Text(
                     when {
-                        state.hosts.isEmpty() -> "Suche die Uhr im WLAN … (Debugging über WLAN auf der Uhr an?)"
-                        pairing != null -> "Kopplungsmodus gefunden: ${pairing.address}\nJetzt den Code von der Uhr eingeben."
-                        connect != null -> "Uhr gefunden: ${connect.address}\nBereits gekoppelt? Dann direkt „Uhr-App installieren“. " +
-                            "Sonst auf der Uhr „Neues Gerät koppeln“ öffnen."
-                        else -> "Mehrere Geräte gefunden – bitte die Uhr auswählen."
+                        state.hosts.isEmpty() -> stringResource(R.string.searching_watch)
+                        pairing != null -> stringResource(R.string.pairing_mode_found, pairing.address)
+                        connect != null -> stringResource(R.string.watch_found, connect.address)
+                        else -> stringResource(R.string.multiple_devices)
                     },
                 )
                 if (state.hosts.size > 1) {
                     state.hosts.forEach { host ->
+                        val readyToPair = stringResource(R.string.kind_pairing)
+                        val connectable = stringResource(R.string.kind_connect)
                         val kinds = state.endpoints.filter { it.host == host }.joinToString(", ") {
-                            if (it.kind == AdbDiscovery.Kind.PAIRING) "koppelbereit" else "verbindbar"
+                            if (it.kind == AdbDiscovery.Kind.PAIRING) readyToPair else connectable
                         }
                         OutlinedButton(onClick = { viewModel.select(host) }, modifier = Modifier.fillMaxWidth()) {
                             Text((if (host == state.selectedHost) "● " else "○ ") + "$host ($kinds)")
@@ -127,7 +122,7 @@ internal fun WatchInstallScreen(viewModel: WatchInstallViewModel = viewModel()) 
                     }
                 }
                 Text(
-                    "Kopplungscode von der Uhr",
+                    stringResource(R.string.pairing_code_label),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
@@ -135,7 +130,7 @@ internal fun WatchInstallScreen(viewModel: WatchInstallViewModel = viewModel()) 
                 OutlinedTextField(
                     value = code,
                     onValueChange = { value -> code = value.filter(Char::isDigit).take(6) },
-                    placeholder = { Text("6 Ziffern", fontSize = 22.sp) },
+                    placeholder = { Text(stringResource(R.string.six_digits), fontSize = 22.sp) },
                     singleLine = true,
                     enabled = !state.busy,
                     // Wide spacing reads well for digits, but would stretch the placeholder.
@@ -152,20 +147,18 @@ internal fun WatchInstallScreen(viewModel: WatchInstallViewModel = viewModel()) 
                     // Pairing starts only with the button, never by itself.
                     enabled = !state.busy && pairing != null && code.length == 6,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Koppeln") }
+                ) { Text(stringResource(R.string.pair)) }
             }
 
-            SectionTitle("3 · INSTALLIEREN")
+            SectionTitle(stringResource(R.string.sec_install))
             SetupCard {
                 Button(
                     onClick = viewModel::installWatchApp,
                     enabled = !state.busy && state.connect != null,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Uhr-App installieren / aktualisieren") }
+                ) { Text(stringResource(R.string.install_watch_app)) }
                 Text(
-                    "Installiert die Uhr-App, die in dieser Handy-App steckt (gleiche Version). " +
-                        "Danach „Debugging über WLAN“ auf der Uhr wieder ausschalten, das spart Akku. " +
-                        "Die Kopplung bleibt für das nächste Mal gespeichert.",
+                    stringResource(R.string.install_info),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
@@ -175,7 +168,7 @@ internal fun WatchInstallScreen(viewModel: WatchInstallViewModel = viewModel()) 
                 }
             }
 
-            SectionTitle("PROTOKOLL")
+            SectionTitle(stringResource(R.string.sec_log))
             Text(
                 state.lines.joinToString("\n"),
                 fontFamily = FontFamily.Monospace,
@@ -237,12 +230,16 @@ private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun LinkCard(link: Link, detail: String?, onClick: () -> Unit) {
     val (color, title, text) = when (link) {
-        Link.SEARCHING -> Triple(Color.Gray, "Keine Verbindung", "Uhr nicht im WLAN gefunden")
-        Link.PAIRING -> Triple(WARNING, "Nicht verbunden", "Kopplungsmodus offen – Code eingeben und „Koppeln“ tippen")
-        Link.CHECKING -> Triple(MaterialTheme.colorScheme.primary, "Prüfe Verbindung …", detail.orEmpty())
-        Link.CONNECTED -> Triple(GREEN, "Verbunden", detail.orEmpty())
-        Link.NOT_PAIRED -> Triple(WARNING, "Nicht gekoppelt", "Uhr gefunden ($detail) – bitte zuerst koppeln")
-        Link.UNREACHABLE -> Triple(MaterialTheme.colorScheme.error, "Keine Verbindung", "Uhr antwortet nicht ($detail) – zum erneuten Prüfen tippen")
+        Link.SEARCHING -> Triple(Color.Gray, stringResource(R.string.link_none), stringResource(R.string.link_not_found))
+        Link.PAIRING -> Triple(WARNING, stringResource(R.string.link_not_connected), stringResource(R.string.link_pairing_open))
+        Link.CHECKING -> Triple(MaterialTheme.colorScheme.primary, stringResource(R.string.link_checking), detail.orEmpty())
+        Link.CONNECTED -> Triple(GREEN, stringResource(R.string.link_connected), detail.orEmpty())
+        Link.NOT_PAIRED -> Triple(WARNING, stringResource(R.string.link_not_paired), stringResource(R.string.link_not_paired_detail, detail.orEmpty()))
+        Link.UNREACHABLE -> Triple(
+            MaterialTheme.colorScheme.error,
+            stringResource(R.string.link_none),
+            stringResource(R.string.link_unreachable_detail, detail.orEmpty()),
+        )
     }
     // Tap to check the connection again, e.g. after switching on Wireless debugging.
     Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {

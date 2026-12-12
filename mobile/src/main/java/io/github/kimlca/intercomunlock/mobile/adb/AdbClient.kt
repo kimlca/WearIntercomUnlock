@@ -33,7 +33,7 @@ internal class AdbClient private constructor(
 
     /** The watch does not know this phone's key: pair first. */
     class NotPairedException(cause: Throwable? = null) :
-        IOException("Die Uhr kennt dieses Handy noch nicht – bitte koppeln", cause)
+        IOException("The watch does not know this phone yet – pair first", cause)
 
     private var nextLocalId = 1
 
@@ -60,7 +60,7 @@ internal class AdbClient private constructor(
         var sent = 0L
         while (sent < size) {
             val read = apk.read(buffer, 0, minOf(buffer.size.toLong(), size - sent).toInt())
-            if (read < 0) throw IOException("APK kürzer als angegeben")
+            if (read < 0) throw IOException("APK shorter than announced")
             stream.write(buffer.copyOf(read))
             sent += read
             onProgress(sent)
@@ -95,7 +95,7 @@ internal class AdbClient private constructor(
                 when (message.command) {
                     A_OKAY -> return
                     A_WRTE -> accept(message)
-                    A_CLSE -> { closed = true; throw IOException("Die Uhr hat die Verbindung beendet") }
+                    A_CLSE -> { closed = true; throw IOException("The watch closed the connection") }
                 }
             }
         }
@@ -128,7 +128,7 @@ internal class AdbClient private constructor(
             val message = readFor(localId)
             when (message.command) {
                 A_OKAY -> return Stream(localId, message.arg0)
-                A_CLSE -> throw IOException("Dienst auf der Uhr nicht verfügbar: ${destination.substringBefore(' ')}")
+                A_CLSE -> throw IOException("Service not available on the watch: ${destination.substringBefore(' ')}")
             }
         }
     }
@@ -207,7 +207,7 @@ internal class AdbClient private constructor(
                     A_STLS -> break
                     // Legacy RSA auth: this is not a Wireless debugging port of a paired device.
                     A_AUTH -> throw NotPairedException()
-                    A_CNXN -> throw IOException("Die Uhr verlangt keine verschlüsselte Verbindung (kein Wireless Debugging)")
+                    A_CNXN -> throw IOException("The watch does not require an encrypted connection (not Wireless debugging)")
                 }
             }
             plainOutput.write(encode(A_STLS, A_STLS_VERSION, 0, ByteArray(0)))
@@ -249,7 +249,7 @@ internal class AdbClient private constructor(
             buffer.int // checksum: not checked, adbd ≥ Android 9 sends 0
             val magic = buffer.int
             if (magic != command.inv() || length < 0 || length > MAX_PAYLOAD) {
-                throw IOException("Ungültige ADB-Nachricht")
+                throw IOException("Invalid ADB message")
             }
             val payload = ByteArray(length)
             input.readFully(payload)

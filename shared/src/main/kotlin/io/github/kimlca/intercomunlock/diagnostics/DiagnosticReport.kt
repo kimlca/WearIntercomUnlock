@@ -8,10 +8,10 @@ package io.github.kimlca.intercomunlock.diagnostics
  * INTERCOM UNLOCK | <TITLE> v1
  * <key>: <value>            (header lines)
  *
- * ERGEBNIS
+ * SUMMARY
  * <key>: <value>            (summary lines)
  *
- * EREIGNISSE (n, m verworfen)
+ * EVENTS (n, m older dropped)
  * HH:mm:ss.SSS CATEGORY message
  * ```
  */
@@ -32,12 +32,12 @@ object DiagnosticReport {
             appendLine("INTERCOM UNLOCK | ${title.uppercase()} v$FORMAT_VERSION")
             header.forEach { (key, value) -> appendLine("$key: $value") }
             appendLine()
-            appendLine("ERGEBNIS")
-            if (summary.isEmpty()) appendLine("(noch nichts getestet)")
+            appendLine("SUMMARY")
+            if (summary.isEmpty()) appendLine("(nothing tested yet)")
             summary.forEach { (key, value) -> appendLine("$key: $value") }
             appendLine()
-            append("EREIGNISSE (").append(events.size)
-            if (droppedEvents > 0) append(", ").append(droppedEvents).append(" ältere verworfen")
+            append("EVENTS (").append(events.size)
+            if (droppedEvents > 0) append(", ").append(droppedEvents).append(" older dropped")
             appendLine(")")
             events.forEach { appendLine("${formatTime(it.timeMs)} ${it.category} ${it.message}") }
         }

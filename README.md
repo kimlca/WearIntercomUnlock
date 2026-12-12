@@ -1,16 +1,16 @@
 # Intercom Unlock
 
-Öffnet ein **Ring Intercom** per **Galaxy Watch (Wear OS)** mit einem Tipp: App öffnen, die Tür
-wird entriegelt, die Uhr vibriert, die App schließt sich. Eine private Komfort-App für den
-Eigengebrauch, nicht verbunden mit Ring oder Amazon. Sie nutzt die inoffizielle Ring-API, die sich
-jederzeit ändern kann.
+Opens a **Ring Intercom** from a **Galaxy Watch (Wear OS)** with one tap: open the app, the door
+unlocks, the watch vibrates, the app closes. A private convenience app for personal use, not
+affiliated with Ring or Amazon. It uses Ring's unofficial API, which can change at any time.
 
-- **Uhr-App:** öffnet direkt über WLAN oder LTE, auch ohne Handy. Die Ring-Anmeldung liegt nur auf
-  der Uhr, verschlüsselt mit einem Schlüssel im Android Keystore.
-- **Handy-App:** nur Einrichtung. Ring-Anmeldung (inkl. 2FA), Übergabe an die Uhr, Uhr-Status,
-  Diagnosebericht und Installation der Uhr-App über „Debugging über WLAN“ (ohne Computer).
+- **Watch app:** unlocks directly over Wi-Fi or LTE, also without the phone. The Ring login lives
+  only on the watch, encrypted with a key in the Android Keystore.
+- **Phone app:** setup only. Ring login (incl. 2FA), handing the login to the watch, watch status,
+  diagnostic report and installing the watch app over "Wireless debugging" (no computer needed).
+- **Languages:** English, and German if the device language is German.
 
-Details zu Architektur, Token-Regeln, Ring-API und Release: [CLAUDE.md](CLAUDE.md).
+Architecture, token rules, Ring API and release process: [CLAUDE.md](CLAUDE.md).
 
 ## License
 

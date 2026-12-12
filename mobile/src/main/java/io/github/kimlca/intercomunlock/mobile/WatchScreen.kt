@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.res.stringResource
+import java.text.DateFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +71,8 @@ fun WatchScreen(
     var email by rememberSaveable { mutableStateOf("") }
     val password = remember { TextFieldState() }
     var code by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    // Text resource of the question and the action to run on "Yes".
+    var confirm by remember { mutableStateOf<Pair<Int, () -> Unit>?>(null) }
     var copying by remember { mutableStateOf(false) }
 
     // Drop the typed password from the text field as soon as the login step is over.
@@ -77,7 +80,7 @@ fun WatchScreen(
         if (state.pairingStep != PairingStep.CREDENTIALS) password.clearText()
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Intercom Unlock") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) }) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
             contentPadding = PaddingValues(16.dp),
@@ -88,45 +91,44 @@ fun WatchScreen(
             }
 
             item {
-                Section("Uhr") {
+                Section(stringResource(R.string.section_watch)) {
                     WatchStatusLines(state.watchNode, state.watchStatus)
                     OutlinedButton(onClick = viewModel::refreshWatch, modifier = Modifier.fillMaxWidth()) {
-                        Text("Status aktualisieren")
+                        Text(stringResource(R.string.refresh_status))
                     }
                     OutlinedButton(onClick = onOpenInstaller, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (state.watchNode == null) "Uhr per WLAN einrichten" else "Uhr-App per WLAN aktualisieren")
+                        Text(stringResource(if (state.watchNode == null) R.string.setup_watch_wifi else R.string.update_watch_wifi))
                     }
                 }
             }
 
             item {
-                Section("Kopplung") {
+                Section(stringResource(R.string.section_pairing)) {
                     when (state.pairingStep) {
                         PairingStep.IDLE -> {
                             Text(
-                                "Du meldest dich hier bei Ring an. Die Tokens gehen direkt an die Uhr; " +
-                                    "das Handy behält nichts davon.",
+                                stringResource(R.string.pairing_intro),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Button(
                                 onClick = viewModel::startPairing,
                                 enabled = !state.busy,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text(if (state.watchStatus?.paired == true) "Uhr neu koppeln" else "Uhr koppeln") }
+                            ) { Text(stringResource(if (state.watchStatus?.paired == true) R.string.repair_watch else R.string.pair_watch)) }
                         }
 
                         PairingStep.CREDENTIALS -> {
                             OutlinedTextField(
                                 value = email,
                                 onValueChange = { email = it },
-                                label = { Text("Ring-E-Mail") },
+                                label = { Text(stringResource(R.string.ring_email)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                                 modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
                             )
                             OutlinedSecureTextField(
                                 state = password,
-                                label = { Text("Passwort") },
+                                label = { Text(stringResource(R.string.password)) },
                                 modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
                             )
                             Button(
@@ -135,18 +137,18 @@ fun WatchScreen(
                                 },
                                 enabled = !state.busy,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Anmelden") }
+                            ) { Text(stringResource(R.string.log_in)) }
                             TextButton(onClick = {
                                 password.clearText()
                                 viewModel.cancelPairing()
-                            }) { Text("Abbrechen") }
+                            }) { Text(stringResource(R.string.cancel)) }
                         }
 
                         PairingStep.CODE -> {
                             OutlinedTextField(
                                 value = code,
                                 onValueChange = { code = it },
-                                label = { Text("2FA-Code") },
+                                label = { Text(stringResource(R.string.code_2fa)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 // A one-time code, not a password: no "save password" offer from password managers.
@@ -159,15 +161,15 @@ fun WatchScreen(
                                 },
                                 enabled = !state.busy,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Code bestätigen") }
+                            ) { Text(stringResource(R.string.confirm_code)) }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = viewModel::requestNewCode, enabled = !state.busy) {
-                                    Text("Neuen Code anfordern")
+                                    Text(stringResource(R.string.request_new_code))
                                 }
                                 TextButton(onClick = {
                                     password.clearText()
                                     viewModel.cancelPairing()
-                                }) { Text("Abbrechen") }
+                                }) { Text(stringResource(R.string.cancel)) }
                             }
                         }
 
@@ -182,37 +184,37 @@ fun WatchScreen(
                                         Text(intercom.kind, style = MaterialTheme.typography.bodySmall)
                                     }
                                     Button(onClick = { viewModel.pairWith(intercom) }, enabled = !state.busy) {
-                                        Text("An Uhr senden")
+                                        Text(stringResource(R.string.send_to_watch))
                                     }
                                 }
                             }
-                            TextButton(onClick = viewModel::cancelPairing) { Text("Abbrechen") }
+                            TextButton(onClick = viewModel::cancelPairing) { Text(stringResource(R.string.cancel)) }
                         }
                     }
                 }
             }
 
             item {
-                Section("Testen") {
+                Section(stringResource(R.string.section_test)) {
                     OutlinedButton(
                         onClick = {
-                            confirm = "Die Uhr öffnet jetzt wirklich die Tür." to viewModel::unlockViaWatch
+                            confirm = R.string.confirm_unlock_via_watch to viewModel::unlockViaWatch
                         },
                         enabled = !state.busy,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Öffnen über die Uhr testen") }
+                    ) { Text(stringResource(R.string.test_unlock_via_watch)) }
                     OutlinedButton(
                         onClick = {
-                            confirm = "Die Uhr vergisst die Anmeldung und muss neu gekoppelt werden." to viewModel::unpairWatch
+                            confirm = R.string.confirm_unpair to viewModel::unpairWatch
                         },
                         enabled = !state.busy,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Kopplung auf der Uhr löschen") }
+                    ) { Text(stringResource(R.string.unpair_on_watch)) }
                 }
             }
 
             item {
-                Section("Diagnose") {
+                Section(stringResource(R.string.section_diagnostics)) {
                     Button(
                         onClick = {
                             copying = true
@@ -223,22 +225,22 @@ fun WatchScreen(
                         },
                         enabled = !copying,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (copying) "Hole Bericht von der Uhr …" else "Bericht kopieren (Handy + Uhr)") }
+                    ) { Text(stringResource(if (copying) R.string.fetching_report else R.string.copy_report_combined)) }
                     Text(
-                        "Enthält keine Passwörter, Codes oder Tokens, aber Intercom-Namen.",
+                        stringResource(R.string.report_privacy),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedButton(onClick = onOpenRingTest, modifier = Modifier.fillMaxWidth()) {
-                        Text("Ring-Test (nur Handy)")
+                        Text(stringResource(R.string.ring_test_phone_only))
                     }
                     TextButton(onClick = onOpenLicenses, modifier = Modifier.fillMaxWidth()) {
-                        Text("Open-Source-Lizenzen")
+                        Text(stringResource(R.string.open_source_licenses))
                     }
                 }
             }
 
-            item { Text("Ereignisse", style = MaterialTheme.typography.titleSmall) }
-            val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.GERMANY)
+            item { Text(stringResource(R.string.events), style = MaterialTheme.typography.titleSmall) }
+            val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
             items(events.asReversed()) { event ->
                 Text(
                     "${timeFormat.format(Date(event.timeMs))} ${event.category} ${event.message}",
@@ -253,43 +255,56 @@ fun WatchScreen(
     confirm?.let { (text, action) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Sicher?") },
-            text = { Text(text) },
+            title = { Text(stringResource(R.string.confirm_title)) },
+            text = { Text(stringResource(text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
                     action()
-                }) { Text("Ja") }
+                }) { Text(stringResource(R.string.yes)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
 
 @Composable
 private fun WatchStatusLines(node: String?, status: WatchStatus?) {
-    val format = SimpleDateFormat("dd.MM. HH:mm", Locale.GERMANY)
+    // Short date and time in the device's locale.
+    val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     fun at(ms: Long?) = ms?.let { format.format(Date(it)) } ?: "–"
 
-    Text(if (node != null) "Verbunden: $node" else "Keine Uhr mit der App erreichbar")
+    Text(if (node != null) stringResource(R.string.watch_connected, node) else stringResource(R.string.no_watch_with_app))
     if (status == null) {
-        Text("Noch kein Status von der Uhr.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.no_status_yet), style = MaterialTheme.typography.bodySmall)
         return
     }
     if (status.needsRepairing) {
-        Text("⚠ Uhr muss neu gekoppelt werden.", color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.watch_needs_repairing), color = MaterialTheme.colorScheme.error)
     }
-    Text(if (status.paired) "Gekoppelt mit „${status.deviceName}“" else "Nicht gekoppelt")
+    Text(if (status.paired) stringResource(R.string.paired_with, status.deviceName.orEmpty()) else stringResource(R.string.not_paired))
     Text(
-        "Letztes Öffnen: ${at(status.lastUnlockAt)} ${status.lastUnlockResult ?: ""}".trim(),
+        stringResource(R.string.last_unlock, at(status.lastUnlockAt), unlockResultText(status.lastUnlockResult)).trim(),
         style = MaterialTheme.typography.bodySmall,
     )
     status.lastError?.let {
-        Text("Letzter Fehler: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.last_error, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
     Text(
-        "Token erneuert: ${at(status.refreshTokenRenewedAt)} · Uhr-App ${status.appVersion ?: "?"}",
+        stringResource(R.string.token_renewed, at(status.refreshTokenRenewedAt), status.appVersion ?: "?"),
         style = MaterialTheme.typography.bodySmall,
         color = Color.Unspecified,
     )
+}
+
+/** Localized text for [WatchStatus.lastUnlockResult] (a code; 0.2.0 watches sent German codes). */
+@Composable
+private fun unlockResultText(code: String?): String = when {
+    code == null -> ""
+    code == "OK" -> stringResource(R.string.result_ok)
+    code == "NOT_PAIRED" || code == "NICHT_GEKOPPELT" -> stringResource(R.string.result_not_paired)
+    code == "NEEDS_REPAIRING" || code == "NEU_EINRICHTEN" -> stringResource(R.string.result_needs_repairing)
+    code.startsWith("ERROR ") -> stringResource(R.string.result_error, code.removePrefix("ERROR "))
+    code.startsWith("FEHLER ") -> stringResource(R.string.result_error, code.removePrefix("FEHLER "))
+    else -> code
 }

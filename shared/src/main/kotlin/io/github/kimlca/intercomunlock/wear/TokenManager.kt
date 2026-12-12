@@ -86,12 +86,12 @@ class TokenManager(
         val code = try {
             client.unlock(credentials.accessToken, credentials.hardwareId, credentials.deviceId)
         } catch (e: RingException.Unauthorized) {
-            log("TOKEN", "Unlock: 401, erneuere Token einmal")
+            log("TOKEN", "Unlock: 401, refreshing once")
             val renewed = ensureFresh(force = false, rejectedAccessToken = credentials.accessToken)
             try {
                 client.unlock(renewed.accessToken, renewed.hardwareId, renewed.deviceId)
             } catch (e: RingException.Unauthorized) {
-                log("TOKEN", "Unlock: erneut 401 mit frischem Token, neu einrichten nötig")
+                log("TOKEN", "Unlock: 401 again with a fresh token, re-pairing needed")
                 markNeedsRepairing()
                 throw NeedsRepairingException()
             }
@@ -123,12 +123,12 @@ class TokenManager(
     /** Stores new credentials from a pairing. Runs under the mutex so no refresh overlaps. */
     suspend fun pair(credentials: WatchCredentials) = mutex.withLock {
         withContext(NonCancellable) { store.save(credentials) }
-        log("TOKEN", "Gekoppelt mit '${credentials.deviceName}' (id=${credentials.deviceId})")
+        log("TOKEN", "Paired with '${credentials.deviceName}' (id=${credentials.deviceId})")
     }
 
     suspend fun unpair() = mutex.withLock {
         withContext(NonCancellable) { store.clear() }
-        log("TOKEN", "Kopplung gelöscht")
+        log("TOKEN", "Pairing removed")
     }
 
     suspend fun current(): WatchCredentials? = mutex.withLock { store.load() }
@@ -156,15 +156,15 @@ class TokenManager(
     /** Caller holds [mutex]. Not cancellable: a cancelled refresh could lose the rotated token. */
     private suspend fun refreshLocked(credentials: WatchCredentials): WatchCredentials =
         withContext(NonCancellable) {
-            log("TOKEN", "Refresh gestartet")
+            log("TOKEN", "Refresh started")
             val tokens = try {
                 client.refresh(credentials.refreshToken, credentials.hardwareId)
             } catch (e: RingException.InvalidRefreshToken) {
-                log("TOKEN", "Refresh abgelehnt (HTTP ${e.httpStatus}), neu einrichten nötig")
+                log("TOKEN", "Refresh rejected (HTTP ${e.httpStatus}), re-pairing needed")
                 store.save(credentials.copy(needsRepairing = true))
                 throw e
             } catch (e: RingException) {
-                log("TOKEN", "Refresh fehlgeschlagen: ${e.javaClass.simpleName}, altes Token bleibt")
+                log("TOKEN", "Refresh failed: ${e.javaClass.simpleName}, keeping the old token")
                 throw e
             }
             val now = clock()
@@ -176,7 +176,7 @@ class TokenManager(
             )
             // Persist first: Ring has already invalidated the old refresh token.
             store.save(renewed)
-            log("TOKEN", "Refresh OK, Access-Token gültig ${tokens.expiresInSeconds} s")
+            log("TOKEN", "Refresh OK, access token valid for ${tokens.expiresInSeconds} s")
             renewed
         }
 

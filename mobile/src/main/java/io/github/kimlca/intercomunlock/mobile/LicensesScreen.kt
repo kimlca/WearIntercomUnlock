@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 
 /**
  * "Open-Source-Lizenzen": this app's license (GPL-3.0 with the Play services permission),
@@ -43,8 +44,8 @@ fun LicensesScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Open-Source-Lizenzen") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("‹ Zurück") } },
+                title = { Text(stringResource(R.string.open_source_licenses)) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.back)) } },
             )
         },
     ) { padding ->
@@ -55,10 +56,7 @@ fun LicensesScreen(onBack: () -> Unit) {
         ) {
             item {
                 Text(
-                    "Intercom Unlock steht unter der GNU General Public License v3.0 mit einer " +
-                        "Zusatzerlaubnis für Google Play-Dienste. Teile beruhen auf BoringSSL und dem " +
-                        "Android Open Source Project (Apache-2.0); die Apps enthalten Bibliotheken unter " +
-                        "Apache-2.0 sowie Google Play-Dienste. Tippen öffnet den jeweiligen Text.",
+                    stringResource(R.string.licenses_intro),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -89,8 +87,8 @@ private fun loadDocuments(context: Context): List<Document> {
     // README.md: only the license section (with the additional permission), not the description.
     val readmeLicense = read("README.md")?.substringAfter("## License", missingDelimiterValue = "")?.trim()
     return listOfNotNull(
-        readmeLicense?.takeIf { it.isNotEmpty() }?.let { Document("Lizenz dieser App", it) },
-        read("THIRD_PARTY_NOTICES.md")?.let { Document("Hinweise zu Drittanbietern", it) },
+        readmeLicense?.takeIf { it.isNotEmpty() }?.let { Document(context.getString(R.string.license_this_app), it) },
+        read("THIRD_PARTY_NOTICES.md")?.let { Document(context.getString(R.string.third_party_notices), it) },
         read("LICENSE")?.let { Document("GNU General Public License v3.0", it) },
         read("Apache-2.0.txt")?.let { Document("Apache License 2.0", it) },
     )

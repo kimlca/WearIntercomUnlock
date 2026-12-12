@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unveröffentlicht]
+## [Unreleased]
+
+- App languages: English by default, German if the device language is German (phone and watch).
+- Diagnostic logs and reports are always in English now.
+- Documentation and README in English; new changelog entries in English.
 
 - Lizenz: GPL-3.0 mit Zusatzerlaubnis für Google Play-Dienste. Hinweise zu BoringSSL, AOSP
   und den gebündelten Bibliotheken in `THIRD_PARTY_NOTICES.md`; in der Handy-App unter

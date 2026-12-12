@@ -121,9 +121,9 @@ jobs:
             found { print }
           ' CHANGELOG.md > release-notes.md || true
           if [ ! -s release-notes.md ]; then
-            echo "Automatisch erstellter Intercom Unlock Release." > release-notes.md
+            echo "Automatically created Intercom Unlock release." > release-notes.md
           fi
-          printf '\n---\nHandy-App: `phone-%s.apk` · Uhr-App: `watch-%s.apk`. Beide Geräte brauchen dieselbe Version.\n' "$VERSION" "$VERSION" >> release-notes.md
+          printf '\n---\nPhone app: `phone-%s.apk` · watch app: `watch-%s.apk`. Both devices need the same version.\n' "$VERSION" "$VERSION" >> release-notes.md
 
       - name: Create GitHub release
         if: steps.request.outputs.skip != 'true'

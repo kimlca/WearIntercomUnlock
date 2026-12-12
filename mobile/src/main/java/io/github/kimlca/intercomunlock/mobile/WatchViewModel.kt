@@ -64,7 +64,7 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application
     private val log = PhoneLog.log
     private val client = RingClient(
-        deviceModel = "Intercom Unlock (Uhr)",
+        deviceModel = "Intercom Unlock (watch)",
         onExchange = PhoneLog::add,
     )
     private val messageClient = Wearable.getMessageClient(application)
@@ -113,7 +113,7 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     init {
         messageClient.addListener(messageListener)
         dataClient.addListener(dataListener)
-        record("APP", "Handy ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+        record("APP", "Phone ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
         refreshWatch()
     }
 
@@ -137,11 +137,11 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
             }.getOrNull()?.let(::parseStatus)
             if (status != null) _state.update { it.copy(watchStatus = status) }
             record(
-                "UHR",
+                "WATCH",
                 when {
-                    found == null -> "Keine Uhr erreichbar (weder Capability noch verbundene Uhr)"
-                    found.second -> "Uhr erreichbar: ${node!!.displayName} (Capability)"
-                    else -> "Uhr verbunden: ${node!!.displayName}, meldet aber keine Capability (App fehlt oder Play-Dienste noch nicht synchron)"
+                    found == null -> "No watch reachable (neither capability nor connected watch)"
+                    found.second -> "Watch reachable: ${node!!.displayName} (capability)"
+                    else -> "Watch connected: ${node!!.displayName}, but no capability (app missing or Play services not synced yet)"
                 },
             )
         }
@@ -174,27 +174,27 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     fun startPairing() {
         clearSecrets()
         _state.update { it.copy(pairingStep = PairingStep.CREDENTIALS, intercoms = emptyList(), twoFactor = null) }
-        setStatus("Mit deinem Ring-Konto anmelden. Die Anmeldung gilt danach nur für die Uhr.")
+        setStatus(app.getString(R.string.pairing_start_hint))
     }
 
     fun cancelPairing() {
-        record("KOPPLUNG", "Abgebrochen, Tokens verworfen")
+        record("PAIRING", "Cancelled, tokens discarded")
         clearSecrets()
         _state.update { it.copy(pairingStep = PairingStep.IDLE, intercoms = emptyList(), twoFactor = null) }
-        setStatus("Kopplung abgebrochen.")
+        setStatus(app.getString(R.string.pairing_cancelled))
     }
 
     fun login(email: String, password: String) {
         if (email.isBlank() || password.isEmpty()) {
-            setStatus("Bitte E-Mail und Passwort eingeben.", error = true)
+            setStatus(app.getString(R.string.enter_email_password), error = true)
             return
         }
         this.email = email.trim()
         this.password = password
         // A fresh hardware ID per pairing: Ring binds the tokens to it, and only the watch uses it.
         val id = RingClient.newHardwareId().also { hardwareId = it }
-        run("Anmeldung") {
-            record("KOPPLUNG", "Login gestartet, hardware_id=$id")
+        run("Login") {
+            record("PAIRING", "Login started, hardware_id=$id")
             handleLogin(client.login(this.email!!, password, id))
         }
     }
@@ -205,10 +205,10 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
         val id = hardwareId
         val trimmed = code.trim()
         if (email == null || password == null || id == null) return startPairing()
-        if (trimmed.isEmpty()) return setStatus("Bitte den 2FA-Code eingeben.", error = true)
+        if (trimmed.isEmpty()) return setStatus(app.getString(R.string.enter_2fa_code), error = true)
         lastCode = trimmed
         run("2FA") {
-            record("KOPPLUNG", "Login mit 2FA-Code (${trimmed.length} Zeichen)")
+            record("PAIRING", "Login with 2FA code (${trimmed.length} characters)")
             handleLogin(client.login(email, password, id, trimmed))
         }
     }
@@ -217,8 +217,8 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
         val email = email ?: return
         val password = password ?: return
         val id = hardwareId ?: return
-        run("Neuer Code") {
-            record("KOPPLUNG", "Neuer 2FA-Code angefordert")
+        run("New code") {
+            record("PAIRING", "New 2FA code requested")
             handleLogin(client.login(email, password, id))
         }
     }
@@ -226,22 +226,22 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun handleLogin(result: LoginResult) {
         when (result) {
             is LoginResult.TwoFactorRequired -> {
-                record("KOPPLUNG", "2FA erforderlich: ${result.method ?: "unbekannt"}")
+                record("PAIRING", "2FA required: ${result.method ?: "unknown"}")
                 _state.update { it.copy(pairingStep = PairingStep.CODE, twoFactor = result) }
-                setStatus("Code eingeben: ${describe(result)}")
+                setStatus(app.getString(R.string.enter_code_via, describe(result)))
             }
             is LoginResult.Success -> {
                 tokens = result.tokens
                 tokensObtainedAt = System.currentTimeMillis()
                 // The password is not needed any more.
                 password = null
-                record("KOPPLUNG", "Login OK, Access-Token gültig ${result.tokens.expiresInSeconds} s")
+                record("PAIRING", "Login OK, access token valid for ${result.tokens.expiresInSeconds} s")
                 // Device list with the access token only, no refresh (the watch owns the refresh token).
                 val intercoms = client.listIntercoms(result.tokens.accessToken, hardwareId!!)
-                record("KOPPLUNG", "Intercoms: " + intercoms.joinToString { "'${it.name}' id=${it.id} ${it.kind}" }.ifEmpty { "keine" })
+                record("PAIRING", "Intercoms: " + intercoms.joinToString { "'${it.name}' id=${it.id} ${it.kind}" }.ifEmpty { "none" })
                 _state.update { it.copy(pairingStep = PairingStep.CHOOSE_INTERCOM, intercoms = intercoms, twoFactor = null) }
                 setStatus(
-                    if (intercoms.isEmpty()) "Keine Intercoms im Ring-Konto gefunden." else "Intercom für die Uhr auswählen.",
+                    app.getString(if (intercoms.isEmpty()) R.string.no_intercoms_in_account else R.string.choose_intercom),
                     error = intercoms.isEmpty(),
                 )
             }
@@ -251,11 +251,11 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     fun pairWith(intercom: RingIntercom) {
         val tokens = tokens ?: return startPairing()
         val id = hardwareId ?: return startPairing()
-        run("Kopplung") {
+        run("Pairing") {
             val node = findWatch()
             if (node == null) {
-                record("KOPPLUNG", "Keine Uhr erreichbar")
-                setStatus("Keine Uhr erreichbar. Ist die Uhr-App installiert und die Uhr verbunden?", error = true)
+                record("PAIRING", "No watch reachable")
+                setStatus(app.getString(R.string.no_watch_check_install), error = true)
                 return@run
             }
             val payload = PairingPayload(
@@ -267,24 +267,24 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
                 deviceId = intercom.id,
                 deviceName = intercom.name,
             )
-            record("KOPPLUNG", "Sende an '${node.displayName}' (${payload.pairingId.take(8)}), Intercom '${intercom.name}'")
+            record("PAIRING", "Sending to '${node.displayName}' (${payload.pairingId.take(8)}), intercom '${intercom.name}'")
             val reply = request(node, WearProtocol.PATH_PAIRING, payload.pairingId,
                 WearProtocol.encode(PairingPayload.serializer(), payload), ACK_TIMEOUT_MS)
             val ack = reply?.let { WearProtocol.decode(PairingAck.serializer(), it) }
             when {
                 ack == null -> {
-                    record("KOPPLUNG", "Keine Bestätigung der Uhr innerhalb ${ACK_TIMEOUT_MS / 1000} s")
-                    setStatus("Die Uhr hat nicht bestätigt. Bitte „Erneut senden“ oder neu koppeln.", error = true)
+                    record("PAIRING", "No acknowledgement from the watch within ${ACK_TIMEOUT_MS / 1000} s")
+                    setStatus(app.getString(R.string.no_ack), error = true)
                 }
                 !ack.success -> {
-                    record("KOPPLUNG", "Uhr meldet Fehler: ${ack.error}")
-                    setStatus("Uhr meldet: ${ack.error ?: "Fehler"}", error = true)
+                    record("PAIRING", "Watch reports error: ${ack.error}")
+                    setStatus(app.getString(R.string.watch_reports_error, ack.error ?: app.getString(R.string.error_word)), error = true)
                 }
                 else -> {
-                    record("KOPPLUNG", "Uhr hat bestätigt, Tokens auf dem Handy gelöscht")
+                    record("PAIRING", "Watch acknowledged, tokens deleted on the phone")
                     clearSecrets()
                     _state.update { it.copy(pairingStep = PairingStep.IDLE, intercoms = emptyList()) }
-                    setStatus("Gekoppelt: Die Uhr öffnet jetzt '${intercom.name}'.")
+                    setStatus(app.getString(R.string.paired_done, intercom.name))
                     refreshWatch()
                 }
             }
@@ -292,13 +292,13 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun unpairWatch() {
-        run("Entkoppeln") {
-            val node = findWatch() ?: return@run setStatus("Keine Uhr erreichbar.", error = true)
+        run("Unpair") {
+            val node = findWatch() ?: return@run setStatus(app.getString(R.string.no_watch_reachable), error = true)
             val requestId = UUID.randomUUID().toString()
             messageClient.sendMessage(node.id, WearProtocol.PATH_UNPAIR,
                 WearProtocol.encode(RequestId.serializer(), RequestId(requestId))).await()
-            record("UHR", "Kopplung auf der Uhr gelöscht")
-            setStatus("Kopplung auf der Uhr gelöscht.")
+            record("WATCH", "Pairing on the watch removed")
+            setStatus(app.getString(R.string.unpaired_done))
         }
     }
 
@@ -307,18 +307,18 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     // ---------------------------------------------------------------------------------------------
 
     fun unlockViaWatch() {
-        run("Öffnen über Uhr") {
-            val node = findWatch() ?: return@run setStatus("Keine Uhr erreichbar.", error = true)
+        run("Unlock via watch") {
+            val node = findWatch() ?: return@run setStatus(app.getString(R.string.no_watch_reachable), error = true)
             val requestId = UUID.randomUUID().toString()
-            record("TEST", "Öffnen über die Uhr angefordert")
+            record("TEST", "Unlock via the watch requested")
             val reply = request(node, WearProtocol.PATH_UNLOCK_TEST, requestId,
                 WearProtocol.encode(RequestId.serializer(), RequestId(requestId)), TEST_TIMEOUT_MS)
             val result = reply?.let { WearProtocol.decode(UnlockTestResult.serializer(), it) }
             if (result == null) {
-                record("TEST", "Keine Antwort der Uhr")
-                setStatus("Keine Antwort der Uhr.", error = true)
+                record("TEST", "No answer from the watch")
+                setStatus(app.getString(R.string.no_answer_watch), error = true)
             } else {
-                record("TEST", "Uhr: ${if (result.success) "OK" else "FEHLER"} ${result.message}")
+                record("TEST", "Watch: ${if (result.success) "OK" else "ERROR"} ${result.message}")
                 setStatus(result.message, error = !result.success)
             }
         }
@@ -328,38 +328,38 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun fetchCombinedReport(): String {
         val node = findWatch()
         if (node == null) {
-            record("DIAGNOSE", "Keine Uhr erreichbar, nur Handy-Bericht")
+            record("DIAGNOSTICS", "No watch reachable, phone report only")
         } else {
             val requestId = UUID.randomUUID().toString()
-            record("DIAGNOSE", "Uhr-Bericht angefordert")
+            record("DIAGNOSTICS", "Watch report requested")
             val reply = request(node, WearProtocol.PATH_DIAGNOSTICS_REQUEST, requestId,
                 WearProtocol.encode(RequestId.serializer(), RequestId(requestId)), REPORT_TIMEOUT_MS)
             val report = reply?.let { WearProtocol.decode(DiagnosticsReply.serializer(), it).report }
-            record("DIAGNOSE", if (report != null) "Uhr-Bericht erhalten (${report.length} Zeichen)" else "Kein Uhr-Bericht erhalten")
+            record("DIAGNOSTICS", if (report != null) "Watch report received (${report.length} characters)" else "No watch report received")
             if (report != null) lastWatchReport = report
         }
-        return buildPhoneReport() + "\n" + (lastWatchReport ?: "INTERCOM UNLOCK | UHR\n(kein Bericht von der Uhr)\n")
+        return buildPhoneReport() + "\n" + (lastWatchReport ?: "INTERCOM UNLOCK | WATCH\n(no report from the watch)\n")
     }
 
     private fun buildPhoneReport(): String {
-        val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.GERMANY)
-        val dateTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.GERMANY)
+        val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT)
+        val dateTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
         val s = state.value
         val watch = s.watchStatus
         return DiagnosticReport.build(
-            title = "Handy",
+            title = "Phone",
             header = listOf(
                 "App" to "${BuildInfo.versionName(app)} (${BuildInfo.versionCode(app)})",
-                "Handy" to "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE}/${Build.VERSION.SDK_INT}",
-                "Erstellt" to dateTime.format(Date()),
+                "Phone" to "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE}/${Build.VERSION.SDK_INT}",
+                "Created" to dateTime.format(Date()),
             ),
             summary = listOf(
-                "Uhr erreichbar" to (s.watchNode ?: "nein"),
-                "Uhr-Status" to (watch?.let {
-                    "gekoppelt=${it.paired}, '${it.deviceName ?: "-"}', neu einrichten=${it.needsRepairing}, App ${it.appVersion ?: "?"}, " +
-                        "Stand ${dateTime.format(Date(it.updatedAt))}"
-                } ?: "unbekannt"),
-                "Kopplungsschritt" to s.pairingStep.name,
+                "Watch reachable" to (s.watchNode ?: "no"),
+                "Watch status" to (watch?.let {
+                    "paired=${it.paired}, '${it.deviceName ?: "-"}', needs re-pairing=${it.needsRepairing}, app ${it.appVersion ?: "?"}, " +
+                        "as of ${dateTime.format(Date(it.updatedAt))}"
+                } ?: "unknown"),
+                "Pairing step" to s.pairingStep.name,
             ),
             events = log.events,
             droppedEvents = log.dropped,
@@ -399,12 +399,12 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 block()
             } catch (e: RingException) {
-                record("FEHLER", "$action: ${e.javaClass.simpleName}: ${e.message}")
+                record("ERROR", "$action: ${e.javaClass.simpleName}: ${e.message}")
                 if (e is RingException.InvalidTwoFactorCode) _state.update { it.copy(pairingStep = PairingStep.CODE) }
                 setStatus(userMessage(e), error = true)
             } catch (e: Exception) {
-                record("FEHLER", "$action: unerwartet ${e.javaClass.name}")
-                setStatus("Fehler (${e.javaClass.simpleName}). Bitte Bericht kopieren.", error = true)
+                record("ERROR", "$action: unexpected ${e.javaClass.name}")
+                setStatus(app.getString(R.string.error_copy_report, e.javaClass.simpleName), error = true)
             } finally {
                 _state.update { it.copy(busy = false) }
             }
@@ -412,22 +412,23 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun userMessage(e: RingException): String = when (e) {
-        is RingException.Network -> "Keine Verbindung zu Ring. Internet prüfen."
-        is RingException.InvalidCredentials -> "E-Mail oder Passwort falsch."
-        is RingException.InvalidTwoFactorCode -> "2FA-Code falsch oder abgelaufen."
-        is RingException.RateLimited -> e.message ?: "Zu viele Anfragen."
-        is RingException.InvalidRefreshToken -> "Anmeldung abgelaufen. Bitte neu koppeln."
-        is RingException.Unauthorized -> "Ring hat das Token abgelehnt. Bitte neu koppeln."
-        is RingException.UnlockRejected -> "Intercom hat das Öffnen abgelehnt (Code ${e.resultCode})."
-        is RingException.Http -> "Unerwartete Antwort von Ring (HTTP ${e.httpStatus})."
-        is RingException.InvalidResponse -> e.message ?: "Ungültige Antwort von Ring."
+        is RingException.Network -> app.getString(R.string.err_network)
+        is RingException.InvalidCredentials -> app.getString(R.string.err_credentials)
+        is RingException.InvalidTwoFactorCode -> app.getString(R.string.err_2fa)
+        is RingException.RateLimited -> e.retryAfterSeconds?.let { app.getString(R.string.err_rate_limited_in, it.toInt()) }
+            ?: app.getString(R.string.err_rate_limited)
+        is RingException.InvalidRefreshToken -> app.getString(R.string.err_refresh_invalid_pair)
+        is RingException.Unauthorized -> app.getString(R.string.err_unauthorized_pair)
+        is RingException.UnlockRejected -> app.getString(R.string.err_unlock_rejected, e.resultCode)
+        is RingException.Http -> app.getString(R.string.err_http, e.httpStatus)
+        is RingException.InvalidResponse -> app.getString(R.string.err_invalid_response)
     }
 
     private fun describe(result: LoginResult.TwoFactorRequired): String = when (result.method) {
-        TwoFactorMethod.SMS -> "per SMS an ${result.maskedPhone ?: "dein Telefon"} gesendet"
-        TwoFactorMethod.EMAIL -> "per E-Mail gesendet"
-        TwoFactorMethod.TOTP -> "aus deiner Authenticator-App"
-        null -> "per SMS oder E-Mail gesendet"
+        TwoFactorMethod.SMS -> app.getString(R.string.via_sms, result.maskedPhone ?: app.getString(R.string.your_phone))
+        TwoFactorMethod.EMAIL -> app.getString(R.string.via_email)
+        TwoFactorMethod.TOTP -> app.getString(R.string.via_totp)
+        null -> app.getString(R.string.via_unknown)
     }
 
     private fun record(category: String, message: String) = PhoneLog.add(category, message)

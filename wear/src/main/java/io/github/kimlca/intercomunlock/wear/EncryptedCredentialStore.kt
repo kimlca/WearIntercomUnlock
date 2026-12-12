@@ -36,7 +36,7 @@ class EncryptedCredentialStore(
             WearProtocol.decode(WatchCredentials.serializer(), plain)
         } catch (e: Exception) {
             // Key gone (e.g. app data restored elsewhere) or corrupt blob: treat as not paired.
-            onError("Gespeicherte Kopplung nicht lesbar: ${e.javaClass.simpleName}")
+            onError("Stored pairing not readable: ${e.javaClass.simpleName}")
             null
         }
     }

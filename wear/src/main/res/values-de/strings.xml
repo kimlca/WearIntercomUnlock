@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tür öffnen</string>
+    <string name="not_paired">Nicht eingerichtet.\nAm Handy koppeln.</string>
+    <string name="needs_repairing">Am Handy neu einrichten.</string>
+    <string name="test_opened">Uhr hat geöffnet (result.code=%1$s)</string>
+    <string name="test_not_paired">Uhr ist nicht gekoppelt</string>
+    <string name="test_needs_repairing">Uhr muss neu gekoppelt werden</string>
+    <string name="test_failed">Uhr konnte nicht öffnen: %1$s</string>
+</resources>
