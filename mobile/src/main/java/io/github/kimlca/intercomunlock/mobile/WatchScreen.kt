@@ -57,6 +57,7 @@ import java.util.Locale
 fun WatchScreen(
     onOpenRingTest: () -> Unit,
     onOpenInstaller: () -> Unit,
+    onOpenLicenses: () -> Unit,
     viewModel: WatchViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -229,6 +230,9 @@ fun WatchScreen(
                     )
                     OutlinedButton(onClick = onOpenRingTest, modifier = Modifier.fillMaxWidth()) {
                         Text("Ring-Test (nur Handy)")
+                    }
+                    TextButton(onClick = onOpenLicenses, modifier = Modifier.fillMaxWidth()) {
+                        Text("Open-Source-Lizenzen")
                     }
                 }
             }

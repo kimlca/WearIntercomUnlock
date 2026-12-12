@@ -2,6 +2,10 @@
 
 ## [Unveröffentlicht]
 
+- Lizenz: GPL-3.0 mit Zusatzerlaubnis für Google Play-Dienste. Hinweise zu BoringSSL, AOSP
+  und den gebündelten Bibliotheken in `THIRD_PARTY_NOTICES.md`; in der Handy-App unter
+  „Diagnose → Open-Source-Lizenzen“.
+
 - Behoben: Bitwarden und andere Passwortmanager boten an, den 2FA-Code und den
   Kopplungscode der Uhr als Passwort zu speichern. Die Codefelder sind jetzt normale
   Zahlenfelder; das 2FA-Feld ist als SMS-Einmalcode gekennzeichnet (Code-Vorschlag aus der

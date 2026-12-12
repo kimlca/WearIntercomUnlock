@@ -84,8 +84,35 @@ android {
     }
 }
 
+/** Copies LICENSE, README (additional permission) and third-party notices into assets/licenses/. */
+abstract class CopyLicenses : DefaultTask() {
+    @get:InputFiles
+    abstract val files: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.get().asFile.resolve("licenses")
+        target.deleteRecursively()
+        target.mkdirs()
+        files.forEach { it.copyTo(target.resolve(it.name)) }
+    }
+}
+
+val copyLicenses = tasks.register<CopyLicenses>("copyLicenses") {
+    files.from(
+        rootProject.file("LICENSE"),
+        rootProject.file("README.md"),
+        rootProject.file("THIRD_PARTY_NOTICES.md"),
+        rootProject.file("LICENSES/Apache-2.0.txt"),
+    )
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyLicenses, CopyLicenses::outputDir)
         val buildType = variant.buildType ?: return@onVariants
         val capitalized = buildType.replaceFirstChar { it.uppercase() }
         val embed = tasks.register<EmbedWatchApk>("embedWatchApk$capitalized") {

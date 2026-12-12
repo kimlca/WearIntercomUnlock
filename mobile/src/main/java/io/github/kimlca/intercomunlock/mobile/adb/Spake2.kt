@@ -1,3 +1,12 @@
+// Derived from BoringSSL crypto/curve25519/spake25519.cc
+// Copyright 2016 The BoringSSL Authors
+// Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+//
+// Modified: re-implemented in Kotlin for GalaxyTimerSync and WearIntercomUnlock
+// (SPAKE2 protocol, points M and N, password scalar, transcript hash). This file is part of WearIntercomUnlock, licensed under the
+// GNU General Public License v3.0 with an additional permission (see LICENSE and README.md).
+// See THIRD_PARTY_NOTICES.md.
+
 package io.github.kimlca.intercomunlock.mobile.adb
 
 import java.math.BigInteger

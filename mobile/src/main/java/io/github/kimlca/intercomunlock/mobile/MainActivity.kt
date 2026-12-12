@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
                     Screen.WATCH -> WatchScreen(
                         onOpenRingTest = { screen = Screen.RING_TEST },
                         onOpenInstaller = { screen = Screen.INSTALL },
+                        onOpenLicenses = { screen = Screen.LICENSES },
                     )
                     Screen.RING_TEST -> {
                         BackHandler(onBack = back)
@@ -41,13 +42,17 @@ class MainActivity : ComponentActivity() {
                         BackHandler(onBack = back)
                         WatchInstallScreen()
                     }
+                    Screen.LICENSES -> {
+                        BackHandler(onBack = back)
+                        LicensesScreen(onBack = back)
+                    }
                 }
             }
         }
     }
 }
 
-private enum class Screen { WATCH, RING_TEST, INSTALL }
+private enum class Screen { WATCH, RING_TEST, INSTALL, LICENSES }
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {

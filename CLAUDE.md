@@ -140,6 +140,13 @@ Bei `needsRepairing` zeigt die Uhr beim Öffnen statt der Haptik einen kurzen Hi
 - Die Ring-API ist inoffiziell: Netzwerk-Code in einer Klasse `RingClient` kapseln, damit sich API-Änderungen an einer Stelle anpassen lassen.
 - Minimale Abhängigkeiten, minSdk passend zu Wear OS 4+ auf der Uhr.
 
+## Lizenz
+
+- Projekt: **GPL-3.0** (`LICENSE`) mit **Zusatzerlaubnis nach GPL §7** für Google Play-Dienste (Text in `README.md`, Abschnitt „License“). Die Zusatzerlaubnis ist nötig, weil `play-services-wearable` proprietär ist.
+- Fremde Teile und gebündelte Bibliotheken stehen in `THIRD_PARTY_NOTICES.md`; der Apache-2.0-Text liegt in `LICENSES/Apache-2.0.txt`. `Spake2.kt` und `Ed25519.kt` sind aus BoringSSL abgeleitet und tragen deshalb dessen Copyright-Kopf.
+- Neue Abhängigkeit → in `THIRD_PARTY_NOTICES.md` eintragen. Nur GPL-3.0-kompatible Lizenzen (Apache-2.0, MIT, BSD, LGPL …); `libadb-android` und Ähnliches bewusst nicht.
+- Die Handy-App zeigt alles unter „Diagnose → Open-Source-Lizenzen“; der Gradle-Task `copyLicenses` kopiert die Dateien beim Build nach `assets/licenses/`.
+
 ## Bekannte Einschränkung
 
 Ist das Intercom in Ring auf **Ring-to-Open** eingestellt, öffnet es nur während eines aktiven Anrufs vom Hauseingang. Direktes Entriegeln funktioniert nur im Modus **Direct Unlock**.
