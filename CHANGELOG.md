@@ -2,11 +2,13 @@
 
 ## [Unreleased]
 
+## [0.2.2]
+
 - Watch: weekly token refresh in the background (WorkManager, only with a network connection),
   so the Ring login does not expire when the door is rarely opened. Skipped if the token was
   renewed within the last 3 days anyway (e.g. by an unlock). The watch report shows the last run.
-- Diagnostic reports show the commit of the build next to the version, e.g. "0.2.1 (3, d10a5dc)",
-  so two builds with the same version number can be told apart.
+- Diagnostic reports show the commit of the build next to the version, e.g. "0.2.2 (4, 1a2b3c4)",
+  as an extra check of which build is installed.
 
 ## [0.2.1]
 
