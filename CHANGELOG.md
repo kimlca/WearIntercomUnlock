@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fixed: release builds showed "unknown" instead of the build commit in diagnostic reports.
+
 ## [0.2.2]
 
 - Watch: weekly token refresh in the background (WorkManager, only with a network connection),

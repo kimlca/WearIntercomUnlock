@@ -47,6 +47,13 @@ jobs:
       - name: Release build (unsigned, includes lint vital checks)
         run: ./gradlew --no-daemon :mobile:assembleRelease :wear:assembleRelease
 
+      - name: Check build commit in BuildConfig
+        run: |
+          LINES="$(find mobile/build/generated/source/buildConfig/release wear/build/generated/source/buildConfig/release -name BuildConfig.java -exec grep -h GIT_COMMIT {} +)"
+          echo "$LINES"
+          test "$(echo "$LINES" | grep -c GIT_COMMIT)" = 2 || { echo "::error::BuildConfig.GIT_COMMIT missing"; exit 1; }
+          if echo "$LINES" | grep -q unknown; then echo "::error::GIT_COMMIT is unknown"; exit 1; fi
+
       # The resource shrinker once removed this array; without it the phone cannot find the watch.
       - name: Check watch capability survives shrinking
         run: |
