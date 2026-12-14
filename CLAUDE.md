@@ -193,6 +193,7 @@ The user has **no PC**. They test only with phone and watch. Therefore:
 2. ✅ `:wear`: token storage (Keystore + DataStore), mutex refresh, unlock activity
 3. ✅ `:mobile`: login UI, intercom choice, pairing via MessageClient incl. ack
    - ✅ Installing the watch APK from the phone over ADB (taken from GalaxyTimerSync)
-   - Confirmed on hardware (2026-12-11, phone 0.2.1, watch 0.2.0, Galaxy Watch Ultra 2 SM-L715F, Android 17): ADB pairing and install, pairing with ack in 0.8 s, unlocking from the watch over Wi-Fi (Ring response 1.8 s, `result.code=0`), watch report to the phone. Open: refresh on the watch after the access token expires in daily use, unlocking over LTE and via the phone (Bluetooth).
+   - Confirmed on hardware (2026-12-11, phone 0.2.1, watch 0.2.0, Galaxy Watch Ultra 2 SM-L715F, Android 17): ADB pairing and install, pairing with ack in 0.8 s, unlocking from the watch over Wi-Fi (Ring response 1.8 s, `result.code=0`), watch report to the phone.
+   - Confirmed in daily use (2026-12-13/14, watch 0.2.0): automatic refresh before unlocking after the access token expired (refresh 1.1 s, new refresh token persisted and used again the next day), unlocking via the phone's Bluetooth connection (about 3.3 s incl. refresh). Open: unlocking over LTE.
 4. Tile + complication
 5. WorkManager refresh, status sync, re-pairing flow
