@@ -48,6 +48,7 @@ android {
         targetSdk = 36
         versionCode = (property("intercom.versionCode") as String).toInt()
         versionName = property("intercom.versionName") as String
+        buildConfigField("String", "GIT_COMMIT", "\"${rootProject.extra["gitCommit"]}\"")
     }
 
     signingConfigs {
@@ -71,6 +72,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {

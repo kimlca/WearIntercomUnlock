@@ -54,7 +54,7 @@ Ring **rotates the refresh token on every renewal**: the old one becomes invalid
 - **All token refreshes run through a single `Mutex`** (activity, tile, complication and worker can trigger in parallel). A second refresh with the same refresh token locks the app out.
 - A new refresh token is **persisted before** the new access token is used.
 - Renew the access token proactively when it expires in less than 5 minutes. Always read the lifetime from `expires_in`, never assume it (partner docs: about 4 h access, about 30 days refresh; the unofficial client may differ).
-- `PeriodicWorkRequest` (WorkManager), **weekly**, constraint: network connected → renew the tokens so the refresh token does not expire with rare use.
+- `PeriodicWorkRequest` (WorkManager), **weekly**, constraint: network connected → renew the tokens so the refresh token does not expire with rare use. Implemented as `TokenRefreshWorker` (scheduled on every app start, unique work, policy UPDATE): it skips the refresh if the refresh token was renewed within the last 3 days (`TokenManager.refreshIfOlderThan`), because every refresh invalidates the previous token; on network/server errors it retries with exponential backoff.
 
 ### Data Layer protocol
 
@@ -163,6 +163,7 @@ If the intercom is set to **Ring-to-Open** in the Ring app, it only opens during
 The user has **no PC**. They test only with phone and watch. Therefore:
 
 - **No console tools** as a way of testing. Anything that has to be tested against real hardware or the real Ring API gets a diagnostic screen in the app.
+- **Reports show the build commit** next to the version, e.g. `App: 0.2.1 (3, d10a5dc)` (`BuildConfig.GIT_COMMIT`, set in the root `build.gradle.kts`; `-dirty` = built with uncommitted changes). Builds between releases share a version number, the commit tells them apart.
 - **Every app has a diagnostic report** (`DiagnosticReport` in `:shared`) that the user copies to the clipboard via "Copy report" and sends back. It is the basis for debugging. The report never contains tokens, passwords or 2FA codes; known secrets are redacted in addition. Events are state changes and HTTP calls (method, path, status, duration, Ring `error`), no headers or bodies.
 - **Installation via GitHub releases.** The repo is private and has no in-app updater. The user downloads `phone-x.y.z.apk` on the phone from the release (GitHub app or browser, logged in).
 - **The phone app installs the watch app over ADB** (the watch's "Wireless debugging", no computer): package `mobile/.../adb/`, taken from GalaxyTimerSync (`phone/.../adb/`, release `v1.0.0`; screen layout follows its `WatchSetupActivity`; described there in `docs/ARCHITEKTUR.md` section 3.7). mDNS discovery, pairing with the 6-digit code (TLS 1.3 + SPAKE2), then `cmd package install`. The watch APK of the same build type ships inside the phone app as `assets/watch.apk` (Gradle task `embedWatchApk*` in `mobile/build.gradle.kts`), because the private repo allows no anonymous download. Pairing needs Android 12+ on the phone (`SSLSockets.exportKeyingMaterial`). `watch-x.y.z.apk` in the release stays for ADB from a computer.
@@ -196,4 +197,4 @@ The user has **no PC**. They test only with phone and watch. Therefore:
    - Confirmed on hardware (2026-12-11, phone 0.2.1, watch 0.2.0, Galaxy Watch Ultra 2 SM-L715F, Android 17): ADB pairing and install, pairing with ack in 0.8 s, unlocking from the watch over Wi-Fi (Ring response 1.8 s, `result.code=0`), watch report to the phone.
    - Confirmed in daily use (2026-12-13/14, watch 0.2.0): automatic refresh before unlocking after the access token expired (refresh 1.1 s, new refresh token persisted and used again the next day), unlocking via the phone's Bluetooth connection (about 3.3 s incl. refresh). 2026-12-15: unlocking over LTE without the phone (refresh 0.6 s, unlock 1.2 s); the `/status` written while disconnected reached the phone after reconnecting. All three network paths (Wi-Fi, Bluetooth via phone, LTE) work. Updating the watch app over ADB (0.2.0 → 0.2.1) kept the pairing and tokens, and the phone then found the watch by its capability.
 4. Tile + complication
-5. WorkManager refresh, status sync, re-pairing flow
+5. WorkManager refresh (✅ weekly `TokenRefreshWorker`, hardware test open), status sync, re-pairing flow

@@ -68,6 +68,10 @@ fun AppTheme(content: @Composable () -> Unit) {
 }
 
 object BuildInfo {
+    /** "0.2.1 (3, d10a5dc)": version name, version code and the commit of this build. */
+    fun versionLabel(context: Context): String =
+        "${versionName(context)} (${versionCode(context)}, ${BuildConfig.GIT_COMMIT})"
+
     fun versionName(context: Context): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
 

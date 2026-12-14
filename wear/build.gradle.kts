@@ -21,6 +21,7 @@ android {
         targetSdk = 36
         versionCode = (property("intercom.versionCode") as String).toInt()
         versionName = property("intercom.versionName") as String
+        buildConfigField("String", "GIT_COMMIT", "\"${rootProject.extra["gitCommit"]}\"")
     }
 
     signingConfigs {
@@ -45,6 +46,10 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -57,4 +62,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.play.services.wearable)
     implementation(libs.datastore.preferences)
+    implementation(libs.work.runtime)
 }

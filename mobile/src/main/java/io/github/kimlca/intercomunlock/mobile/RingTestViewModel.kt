@@ -186,16 +186,12 @@ class RingTestViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun buildReport(): String {
-        val versionName = runCatching {
-            getApplication<Application>().packageManager
-                .getPackageInfo(getApplication<Application>().packageName, 0).versionName
-        }.getOrNull() ?: "?"
         val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT)
         val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
         return DiagnosticReport.build(
             title = "Ring test",
             header = listOf(
-                "App" to "$versionName (${BuildInfo.versionCode(getApplication())})",
+                "App" to BuildInfo.versionLabel(app),
                 "Phone" to "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE}/${Build.VERSION.SDK_INT}",
                 "Created" to dateFormat.format(Date()),
                 "hardware_id" to hardwareId,

@@ -202,6 +202,46 @@ class TokenManagerTest {
     }
 
     @Test
+    fun `periodic refresh skips a recently renewed token`() = runBlocking {
+        val threeDays = 3 * 24 * 3600_000L
+        store.credentials = credentials().copy(refreshTokenRenewedAt = now - threeDays + 1)
+
+        assertEquals(RefreshResult.Skipped(now - threeDays + 1), manager.refreshIfOlderThan(threeDays))
+        assertTrue(timeline.isEmpty())
+    }
+
+    @Test
+    fun `periodic refresh renews an old token and persists it`() = runBlocking {
+        val threeDays = 3 * 24 * 3600_000L
+        store.credentials = credentials().copy(refreshTokenRenewedAt = now - threeDays)
+
+        assertEquals(RefreshResult.Success(now + 14400_000L), manager.refreshIfOlderThan(threeDays))
+        assertEquals(listOf("refresh#1 with RT0", "save rt=RT1 repair=false"), timeline)
+        assertEquals(now, store.credentials!!.refreshTokenRenewedAt)
+    }
+
+    @Test
+    fun `periodic refresh with rejected token needs repairing`() = runBlocking {
+        store.credentials = credentials().copy(refreshTokenRenewedAt = 0)
+        refreshResponse = { json(401, """{"error":"invalid_grant"}""") }
+
+        assertEquals(RefreshResult.NeedsRepairing, manager.refreshIfOlderThan(1000))
+        assertTrue(store.credentials!!.needsRepairing)
+    }
+
+    @Test
+    fun `periodic refresh with network trouble fails and keeps the token`() = runBlocking {
+        store.credentials = credentials().copy(refreshTokenRenewedAt = 0)
+        refreshResponse = { json(503) }
+
+        val result = manager.refreshIfOlderThan(1000)
+
+        assertIs<RefreshResult.Failed>(result)
+        assertEquals("RT0", store.credentials!!.refreshToken)
+        assertFalse(store.credentials!!.needsRepairing)
+    }
+
+    @Test
     fun `pairing replaces credentials and clears needsRepairing`() = runBlocking {
         store.credentials = credentials().copy(needsRepairing = true)
         val payload = PairingPayload("p1", "RTnew", "ATnew", now + 1000_000, "hw2", 7, "Hof")

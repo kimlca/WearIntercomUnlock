@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Watch: weekly token refresh in the background (WorkManager, only with a network connection),
+  so the Ring login does not expire when the door is rarely opened. Skipped if the token was
+  renewed within the last 3 days anyway (e.g. by an unlock). The watch report shows the last run.
+- Diagnostic reports show the commit of the build next to the version, e.g. "0.2.1 (3, d10a5dc)",
+  so two builds with the same version number can be told apart.
+
 ## [0.2.1]
 
 - App languages: English by default, German if the device language is German (phone and watch).

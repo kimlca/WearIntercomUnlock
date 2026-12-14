@@ -53,6 +53,9 @@ sealed interface UnlockResult {
 
 sealed interface RefreshResult {
     data class Success(val expiresAt: Long) : RefreshResult
+
+    /** Not refreshed: the refresh token was renewed recently enough (at [renewedAt]). */
+    data class Skipped(val renewedAt: Long) : RefreshResult
     data object NotPaired : RefreshResult
     data object NeedsRepairing : RefreshResult
     data class Failed(val error: RingException) : RefreshResult
@@ -107,9 +110,23 @@ class TokenManager(
         UnlockResult.Failed(e)
     }
 
-    /** Renews the tokens now, regardless of expiry (weekly worker, diagnostics). */
-    suspend fun refreshNow(): RefreshResult = try {
-        RefreshResult.Success(ensureFresh(force = true, rejectedAccessToken = null).accessTokenExpiresAt)
+    /** Renews the tokens now, regardless of expiry (diagnostics). */
+    suspend fun refreshNow(): RefreshResult = refresh(skipIfRenewedWithinMs = null)
+
+    /**
+     * Keeps the refresh token alive with rare use (weekly worker): renews the tokens unless the
+     * refresh token was already renewed within [maxAgeMs], e.g. by an unlock. Every refresh
+     * invalidates the previous token at Ring, so unnecessary refreshes are avoided.
+     */
+    suspend fun refreshIfOlderThan(maxAgeMs: Long): RefreshResult = refresh(skipIfRenewedWithinMs = maxAgeMs)
+
+    private suspend fun refresh(skipIfRenewedWithinMs: Long?): RefreshResult = try {
+        val fresh = ensureFresh(force = true, rejectedAccessToken = null, skipIfRenewedWithinMs = skipIfRenewedWithinMs)
+        if (fresh.refreshed) {
+            RefreshResult.Success(fresh.credentials.accessTokenExpiresAt)
+        } else {
+            RefreshResult.Skipped(fresh.credentials.refreshTokenRenewedAt)
+        }
     } catch (e: NotPairedException) {
         RefreshResult.NotPaired
     } catch (e: NeedsRepairingException) {
@@ -141,17 +158,27 @@ class TokenManager(
      *   (otherwise another caller already refreshed after the same 401)
      */
     private suspend fun ensureFresh(force: Boolean, rejectedAccessToken: String?): WatchCredentials =
-        mutex.withLock {
-            val credentials = store.load() ?: throw NotPairedException()
-            if (credentials.needsRepairing) throw NeedsRepairingException()
-            val needsRefresh = when {
-                rejectedAccessToken != null -> credentials.accessToken == rejectedAccessToken
-                force -> true
-                else -> credentials.accessTokenExpiresAt - clock() < refreshMarginMs
-            }
-            if (!needsRefresh) return@withLock credentials
-            refreshLocked(credentials)
+        ensureFresh(force, rejectedAccessToken, skipIfRenewedWithinMs = null).credentials
+
+    private class Fresh(val credentials: WatchCredentials, val refreshed: Boolean)
+
+    /** @param skipIfRenewedWithinMs with [force]: skip if the refresh token is younger than this */
+    private suspend fun ensureFresh(
+        force: Boolean,
+        rejectedAccessToken: String?,
+        skipIfRenewedWithinMs: Long?,
+    ): Fresh = mutex.withLock {
+        val credentials = store.load() ?: throw NotPairedException()
+        if (credentials.needsRepairing) throw NeedsRepairingException()
+        val needsRefresh = when {
+            rejectedAccessToken != null -> credentials.accessToken == rejectedAccessToken
+            force && skipIfRenewedWithinMs != null -> clock() - credentials.refreshTokenRenewedAt >= skipIfRenewedWithinMs
+            force -> true
+            else -> credentials.accessTokenExpiresAt - clock() < refreshMarginMs
         }
+        if (!needsRefresh) return@withLock Fresh(credentials, refreshed = false)
+        Fresh(refreshLocked(credentials), refreshed = true)
+    }
 
     /** Caller holds [mutex]. Not cancellable: a cancelled refresh could lose the rotated token. */
     private suspend fun refreshLocked(credentials: WatchCredentials): WatchCredentials =

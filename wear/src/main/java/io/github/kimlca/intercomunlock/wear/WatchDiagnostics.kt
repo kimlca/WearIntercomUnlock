@@ -54,6 +54,8 @@ class WatchDiagnostics(context: Context) {
         status: WatchStatus,
         credentials: WatchCredentials?,
         network: String,
+        lastWorkerAt: Long? = null,
+        lastWorkerResult: String? = null,
     ): String {
         val dateTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
         val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT)
@@ -75,6 +77,7 @@ class WatchDiagnostics(context: Context) {
                 "Refresh token renewed" to at(credentials?.refreshTokenRenewedAt),
                 "Last unlock" to "${at(status.lastUnlockAt)} ${status.lastUnlockResult ?: ""}".trim(),
                 "Last error" to (status.lastError ?: "-"),
+                "Periodic refresh" to if (lastWorkerAt == null) "not run yet" else "${at(lastWorkerAt)} $lastWorkerResult",
             ),
             events = snapshot.events,
             droppedEvents = snapshot.dropped,

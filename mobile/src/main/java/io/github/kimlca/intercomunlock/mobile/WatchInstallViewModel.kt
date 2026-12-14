@@ -183,7 +183,7 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
     /** Streams assets/watch.apk to the watch. Runs on [adbDispatcher]. */
     private suspend fun install(adb: AdbClient) {
         val before = WatchInstallCommands.installedVersion(adb)
-        val own = "${BuildInfo.versionName(app)} (${BuildInfo.versionCode(app)})"
+        val own = BuildInfo.versionLabel(app)
         ui {
             append(if (before == null) app.getString(R.string.log_not_installed) else app.getString(R.string.log_on_watch_version, before.versionName ?: "?", before.versionCode?.toString() ?: "?"))
             append(app.getString(R.string.log_installing, own))

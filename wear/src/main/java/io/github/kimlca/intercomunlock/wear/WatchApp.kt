@@ -28,6 +28,7 @@ class WatchApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = WatchGraph(this)
+        TokenRefreshWorker.schedule(this)
     }
 }
 
@@ -57,7 +58,7 @@ class WatchGraph(private val context: Context) {
 
     val appVersion: String by lazy {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        "${info.versionName} (${info.longVersionCode})"
+        "${info.versionName} (${info.longVersionCode}, ${BuildConfig.GIT_COMMIT})"
     }
 
     private var inFlight: Deferred<UnlockResult>? = null
@@ -128,8 +129,24 @@ class WatchGraph(private val context: Context) {
         if (ok != true) diagnostics.add("STATUS", "Status not sent to phone (${if (ok == null) "timeout" else "error"})")
     }
 
+    /** Remembers the last periodic refresh run for the diagnostic report. */
+    @SuppressLint("ApplySharedPref")
+    fun recordWorkerRun(code: String) {
+        statusPrefs.edit()
+            .putLong(KEY_LAST_WORKER_AT, System.currentTimeMillis())
+            .putString(KEY_LAST_WORKER_RESULT, code)
+            .commit()
+    }
+
     suspend fun buildReport(): String =
-        diagnostics.buildReport(appVersion, status(), tokens.current(), networkDescription())
+        diagnostics.buildReport(
+            appVersion = appVersion,
+            status = status(),
+            credentials = tokens.current(),
+            network = networkDescription(),
+            lastWorkerAt = statusPrefs.getLong(KEY_LAST_WORKER_AT, 0).takeIf { it > 0 },
+            lastWorkerResult = statusPrefs.getString(KEY_LAST_WORKER_RESULT, null),
+        )
 
     fun hasNetwork(): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java)
@@ -166,5 +183,7 @@ class WatchGraph(private val context: Context) {
         const val KEY_LAST_UNLOCK_AT = "last_unlock_at"
         const val KEY_LAST_UNLOCK_RESULT = "last_unlock_result"
         const val KEY_LAST_ERROR = "last_error"
+        const val KEY_LAST_WORKER_AT = "last_worker_at"
+        const val KEY_LAST_WORKER_RESULT = "last_worker_result"
     }
 }

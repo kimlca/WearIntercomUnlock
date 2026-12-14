@@ -40,7 +40,7 @@ author and adapted.
 |---|---|---|
 | Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache License 2.0 | JetBrains s.r.o. and contributors |
 | OkHttp, Okio | Apache License 2.0 | Square, Inc. |
-| AndroidX (Jetpack Compose, Activity, Lifecycle, DataStore, Core and their AndroidX dependencies) | Apache License 2.0 | The Android Open Source Project |
+| AndroidX (Jetpack Compose, Activity, Lifecycle, DataStore, WorkManager, Core and their AndroidX dependencies) | Apache License 2.0 | The Android Open Source Project |
 | Guava (ListenableFuture, transitive) | Apache License 2.0 | The Guava Authors |
 | JSpecify annotations (transitive) | Apache License 2.0 | The JSpecify Authors |
 | Google Play services Wearable (`play-services-wearable`) and its Play services dependencies | Android Software Development Kit License Agreement (proprietary) | Google LLC |

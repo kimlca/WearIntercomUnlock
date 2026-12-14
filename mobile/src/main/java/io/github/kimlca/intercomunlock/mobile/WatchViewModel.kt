@@ -349,7 +349,7 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
         return DiagnosticReport.build(
             title = "Phone",
             header = listOf(
-                "App" to "${BuildInfo.versionName(app)} (${BuildInfo.versionCode(app)})",
+                "App" to BuildInfo.versionLabel(app),
                 "Phone" to "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE}/${Build.VERSION.SDK_INT}",
                 "Created" to dateTime.format(Date()),
             ),
