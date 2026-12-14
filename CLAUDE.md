@@ -173,7 +173,11 @@ The user has **no PC**. They test only with phone and watch. Therefore:
 
 ### Release
 
-**Releases only when the user explicitly asks.** Without that: no version bump, no change to `.release-request.json`, no push and no merge to `main`. Work happens on the feature branch.
+**Every APK the user tests comes from a GitHub release.** Never send locally built APKs (not in chat, not anywhere). The chat may additionally carry exactly the APKs of a published release, nothing else.
+
+- **Test builds = pre-releases** (`"prerelease": true`). When a change is ready to test, publish it as a pre-release and tell the user. **Full releases** (`"prerelease": false`) only when the user explicitly asks.
+- **Every (pre-)release has its own version.** Development continues on that version number until it is released; right after a release, the next change goes to the next version (e.g. 0.2.1 → 0.2.2, `versionCode` +1). So no two different builds ever share a version.
+- Without a release step: no version bump, no change to `.release-request.json`, no push and no merge to `main`. Work happens on the feature branch.
 
 1. Increase `intercom.versionCode` (+1) and `intercom.versionName` in `gradle.properties`.
 2. `CHANGELOG.md`: rename `## [Unreleased]` to `## [x.y.z]` and add a new empty `## [Unreleased]` section. That section becomes the release notes.
