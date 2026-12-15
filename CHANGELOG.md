@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Phone: if the watch does not answer an update request within 20 s, the phone says so and
+  points to the Wi-Fi setup (a watch app older than 0.2.3 cannot update itself).
+
 ## [0.2.3]
 
 - In-app updates from the GitHub releases (pre-releases included), in the new "Updates" section

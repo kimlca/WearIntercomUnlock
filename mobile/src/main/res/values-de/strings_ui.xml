@@ -179,6 +179,7 @@ Bereits gekoppelt? Dann direkt „Uhr-App installieren / aktualisieren“. Sonst
     <string name="update_watch_downloading">Die Uhr lädt %1$s …</string>
     <string name="update_watch_installing">Die Uhr installiert %1$s …</string>
     <string name="update_watch_confirm">Auf der Uhr die Benachrichtigung antippen und die Installation bestätigen.</string>
+    <string name="update_watch_no_answer">Die Uhr hat nicht geantwortet. Ist ihre App älter als 0.2.3, einmal über „Uhr per WLAN einrichten“ aktualisieren.</string>
     <string name="update_watch_permission_missing">Der Uhr fehlt eine Freigabe. Einmal „Uhr per WLAN einrichten“ → „Uhr-App installieren / aktualisieren“, das setzt sie.</string>
     <string name="update_watch_done">Uhr-App auf %1$s aktualisiert.</string>
     <string name="log_permissions">Erlaube Benachrichtigungen und App-Updates auf der Uhr …</string>

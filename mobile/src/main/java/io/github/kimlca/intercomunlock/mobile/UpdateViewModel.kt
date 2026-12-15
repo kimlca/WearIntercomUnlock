@@ -204,18 +204,23 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
             watchTimeout?.cancel()
             if (progress.stage != UpdateStage.CONFIRM_ON_WATCH) watchRequestId = null
         } else {
-            restartWatchTimeout()
+            restartWatchTimeout(firstAnswer = false)
         }
     }
 
-    /** Gives up waiting if the watch sends nothing for a while. */
-    private fun restartWatchTimeout() {
+    /**
+     * Gives up waiting if the watch sends nothing for a while. The first answer (CHECKING)
+     * comes within a second; if it does not, the watch app is probably older than the
+     * updater and does not know `/update/request`.
+     */
+    private fun restartWatchTimeout(firstAnswer: Boolean = true) {
         watchTimeout?.cancel()
+        val timeout = if (firstAnswer) WATCH_FIRST_ANSWER_TIMEOUT_MS else WATCH_SILENCE_TIMEOUT_MS
         watchTimeout = viewModelScope.launch {
-            delay(WATCH_SILENCE_TIMEOUT_MS)
-            PhoneLog.add("UPDATE", "Watch: no progress for ${WATCH_SILENCE_TIMEOUT_MS / 1000} s")
+            delay(timeout)
+            PhoneLog.add("UPDATE", if (firstAnswer) "Watch: no answer within ${timeout / 1000} s" else "Watch: no progress for ${timeout / 1000} s")
             watchRequestId = null
-            setStatus(app.getString(R.string.no_answer_watch), error = true)
+            setStatus(app.getString(if (firstAnswer) R.string.update_watch_no_answer else R.string.no_answer_watch), error = true)
         }
     }
 
@@ -228,6 +233,7 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private companion object {
+        const val WATCH_FIRST_ANSWER_TIMEOUT_MS = 20_000L
         const val WATCH_SILENCE_TIMEOUT_MS = 120_000L
     }
 }
