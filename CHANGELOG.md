@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.3]
+
 - In-app updates from the GitHub releases (pre-releases included), in the new "Updates" section
   on the phone's start screen:
   - "Update phone app" downloads the newest `phone-x.y.z.apk` and hands it to the Android installer.
