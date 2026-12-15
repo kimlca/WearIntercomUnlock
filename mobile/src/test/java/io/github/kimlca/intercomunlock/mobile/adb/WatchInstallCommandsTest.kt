@@ -28,4 +28,28 @@ class WatchInstallCommandsTest {
         WatchInstallCommands.installedVersion { command = it; "" }
         assertEquals("dumpsys package io.github.kimlca.intercomunlock", command)
     }
+
+    @Test
+    fun `grants run the expected commands`() {
+        val commands = mutableListOf<String>()
+        for (grant in WatchInstallCommands.Grant.entries) {
+            assertNull(WatchInstallCommands.grant({ commands += it; "" }, grant))
+        }
+        assertEquals(
+            listOf(
+                "pm grant io.github.kimlca.intercomunlock android.permission.POST_NOTIFICATIONS",
+                "appops set io.github.kimlca.intercomunlock REQUEST_INSTALL_PACKAGES allow",
+            ),
+            commands,
+        )
+    }
+
+    @Test
+    fun `grant output is the error`() {
+        assertNull(WatchInstallCommands.grantError("  \n"))
+        assertEquals(
+            "Exception occurred while executing 'grant':",
+            WatchInstallCommands.grantError("\nException occurred while executing 'grant':\njava.lang.SecurityException: x\n"),
+        )
+    }
 }

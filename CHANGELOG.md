@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- In-app updates from the GitHub releases (pre-releases included), in the new "Updates" section
+  on the phone's start screen:
+  - "Update phone app" downloads the newest `phone-x.y.z.apk` and hands it to the Android installer.
+  - "Update watch app" tells the watch to download the newest `watch-x.y.z.apk` and install it
+    itself. If Android wants a confirmation, the watch shows a notification to tap. The phone
+    shows the progress.
+  - The watch needs two permissions for this ("install unknown apps" and notifications). The phone
+    grants them over ADB when installing the watch app via "Set up watch over Wi-Fi", so this has
+    to be done once with this version.
 - Fixed: release builds showed "unknown" instead of the build commit in diagnostic reports.
 
 ## [0.2.2]

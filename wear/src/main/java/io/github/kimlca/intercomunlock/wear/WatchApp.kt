@@ -29,6 +29,9 @@ class WatchApp : Application() {
         super.onCreate()
         graph = WatchGraph(this)
         TokenRefreshWorker.schedule(this)
+        // After a self-update: tell the phone the new version runs, and refresh /status.
+        graph.updater.reportPendingResult()
+        graph.appScope.launch { graph.publishStatus() }
     }
 }
 
@@ -53,6 +56,7 @@ class WatchGraph(private val context: Context) {
     )
     private val store = EncryptedCredentialStore(context) { diagnostics.add("SPEICHER", it) }
     val tokens = TokenManager(store, client, log = diagnostics::add)
+    val updater by lazy { WatchUpdater(context, this) }
 
     private val statusPrefs = context.getSharedPreferences("status", Context.MODE_PRIVATE)
 

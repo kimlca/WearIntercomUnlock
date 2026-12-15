@@ -3,6 +3,8 @@
 
     <!-- Ring API (login, device list, diagnostics). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app update of the phone app from the GitHub releases. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -22,5 +24,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Result of the phone's self-update install session (UpdateViewModel). -->
+        <receiver
+            android:name=".PhoneUpdateReceiver"
+            android:exported="false" />
     </application>
 </manifest>

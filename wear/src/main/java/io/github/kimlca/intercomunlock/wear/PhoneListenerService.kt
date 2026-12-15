@@ -25,6 +25,10 @@ class PhoneListenerService : WearableListenerService() {
                         graph.publishStatus()
                     }
                     WearProtocol.PATH_UNLOCK_TEST -> handleUnlockTest(graph, event)
+                    WearProtocol.PATH_UPDATE_REQUEST -> {
+                        val request = WearProtocol.decode(RequestId.serializer(), event.data)
+                        graph.updater.update(event.sourceNodeId, request.requestId)
+                    }
                     WearProtocol.PATH_DIAGNOSTICS_REQUEST -> {
                         val request = WearProtocol.decode(RequestId.serializer(), event.data)
                         graph.diagnostics.add("PHONE", "Diagnostic report requested")

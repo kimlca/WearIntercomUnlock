@@ -8,4 +8,8 @@
     <string name="test_not_paired">Watch is not paired</string>
     <string name="test_needs_repairing">Watch needs to be paired again</string>
     <string name="test_failed">Watch could not open: %1$s</string>
+    <!-- Self-update notification. -->
+    <string name="update_channel">Updates</string>
+    <string name="update_ready">Update %1$s ready</string>
+    <string name="update_tap_to_install">Tap to install</string>
 </resources>

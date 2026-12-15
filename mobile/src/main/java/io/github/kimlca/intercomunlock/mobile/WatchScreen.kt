@@ -53,6 +53,7 @@ import java.util.Date
 import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import java.text.DateFormat
+import androidx.compose.material3.LinearProgressIndicator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,8 +62,10 @@ fun WatchScreen(
     onOpenInstaller: () -> Unit,
     onOpenLicenses: () -> Unit,
     viewModel: WatchViewModel = viewModel(),
+    updateViewModel: UpdateViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val events by PhoneLog.events.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -210,6 +213,39 @@ fun WatchScreen(
                         enabled = !state.busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(stringResource(R.string.unpair_on_watch)) }
+                }
+            }
+
+            item {
+                Section(stringResource(R.string.section_updates)) {
+                    Text(
+                        stringResource(
+                            R.string.versions_line,
+                            BuildInfo.versionName(context),
+                            state.watchStatus?.appVersion?.substringBefore(' ') ?: "?",
+                        ),
+                    )
+                    updateState.status?.let { status ->
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (updateState.statusIsError) MaterialTheme.colorScheme.error else Color.Unspecified,
+                        )
+                    }
+                    updateState.progress?.let { percent ->
+                        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    }
+                    OutlinedButton(
+                        onClick = updateViewModel::updatePhone,
+                        enabled = !updateState.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.update_phone)) }
+                    OutlinedButton(
+                        onClick = updateViewModel::updateWatch,
+                        enabled = !updateState.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.update_watch)) }
+                    Text(stringResource(R.string.update_info), style = MaterialTheme.typography.bodySmall)
                 }
             }
 

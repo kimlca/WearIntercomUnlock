@@ -8,6 +8,9 @@ affiliated with Ring or Amazon. It uses Ring's unofficial API, which can change 
   only on the watch, encrypted with a key in the Android Keystore.
 - **Phone app:** setup only. Ring login (incl. 2FA), handing the login to the watch, watch status,
   diagnostic report and installing the watch app over "Wireless debugging" (no computer needed).
+- **Updates:** both apps update themselves from the GitHub releases (pre-releases included).
+  The phone app downloads its own APK; a button on the phone tells the watch to download and
+  install its APK.
 - **Languages:** English, and German if the device language is German.
 
 Architecture, token rules, Ring API and release process: [CLAUDE.md](CLAUDE.md).

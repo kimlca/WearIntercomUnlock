@@ -4,7 +4,6 @@ import android.app.Application
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataMapItem
@@ -69,8 +68,6 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
     )
     private val messageClient = Wearable.getMessageClient(application)
     private val dataClient = Wearable.getDataClient(application)
-    private val capabilityClient = Wearable.getCapabilityClient(application)
-    private val nodeClient = Wearable.getNodeClient(application)
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -123,7 +120,7 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshWatch() {
         viewModelScope.launch {
-            val found = findWatchWithSource()
+            val found = WatchConnection.find(app)
             val node = found?.first
             _state.update { it.copy(watchNode = node?.displayName) }
             val status = runCatching {
@@ -147,22 +144,7 @@ class WatchViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun findWatch(): Node? = findWatchWithSource()?.first
-
-    /**
-     * The reachable watch with our app installed (prefers a directly connected one), and whether
-     * it was found by its capability. Falls back to the directly connected node: if the watch
-     * does not announce the capability (e.g. resource stripped, Play services not yet synced),
-     * messages still reach our app there, and other nodes simply drop them.
-     */
-    private suspend fun findWatchWithSource(): Pair<Node, Boolean>? {
-        val byCapability = runCatching {
-            capabilityClient.getCapability(WearProtocol.CAPABILITY_WATCH, CapabilityClient.FILTER_REACHABLE).await().nodes
-        }.getOrNull().orEmpty()
-        (byCapability.firstOrNull { it.isNearby } ?: byCapability.firstOrNull())?.let { return it to true }
-        val connected = runCatching { nodeClient.connectedNodes.await() }.getOrNull().orEmpty()
-        return connected.firstOrNull { it.isNearby }?.let { it to false }
-    }
+    private suspend fun findWatch(): Node? = WatchConnection.find(app)?.first
 
     private fun parseStatus(json: String?): WatchStatus? =
         json?.let { runCatching { WearProtocol.json.decodeFromString(WatchStatus.serializer(), it) }.getOrNull() }

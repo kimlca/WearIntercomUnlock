@@ -213,8 +213,32 @@ internal class WatchInstallViewModel(application: Application) : AndroidViewMode
             val after = WatchInstallCommands.installedVersion(adb)
             PhoneLog.add("ADB", "Watch app installed, now ${after?.versionName} (${after?.versionCode})")
             ui { append(app.getString(R.string.log_installed, after?.versionName.orEmpty())) }
+            grantPermissions(adb)
         } finally {
             apk.delete()
+        }
+    }
+
+    /**
+     * Grants what the watch's self-update needs. A failure is only logged: the app
+     * works without it, only the update from the phone then has to go over ADB.
+     */
+    private fun grantPermissions(adb: AdbClient) {
+        ui { append(app.getString(R.string.log_permissions)) }
+        for (grant in WatchInstallCommands.Grant.entries) {
+            val label = app.getString(
+                when (grant) {
+                    WatchInstallCommands.Grant.NOTIFICATIONS -> R.string.perm_notifications
+                    WatchInstallCommands.Grant.INSTALLS -> R.string.perm_installs
+                },
+            )
+            val error = try {
+                WatchInstallCommands.grant(adb, grant)
+            } catch (e: Exception) {
+                e.javaClass.simpleName
+            }
+            PhoneLog.add("ADB", "Grant ${grant.name}: ${error ?: "ok"}")
+            ui { append(if (error == null) app.getString(R.string.log_permission_ok, label) else app.getString(R.string.log_permission_failed, label, error)) }
         }
     }
 

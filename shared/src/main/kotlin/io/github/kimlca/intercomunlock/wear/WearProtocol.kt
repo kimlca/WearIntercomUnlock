@@ -17,6 +17,8 @@ import kotlinx.serialization.json.Json
  * | `/unlock-test/result`   | Message | watch → phone | [UnlockTestResult]      |
  * | `/diagnostics/request`  | Message | phone → watch | [RequestId]             |
  * | `/diagnostics/report`   | Message | watch → phone | [DiagnosticsReply]      |
+ * | `/update/request`       | Message | phone → watch | [RequestId]             |
+ * | `/update/progress`      | Message | watch → phone | [UpdateProgress] (several per request) |
  * | `/status`               | Data    | watch → phone | [WatchStatus] (no secrets) |
  *
  * Tokens only ever travel in `/pairing`, as a message (not a DataItem, which would be synced
@@ -33,6 +35,8 @@ object WearProtocol {
     const val PATH_UNLOCK_TEST_RESULT = "/unlock-test/result"
     const val PATH_DIAGNOSTICS_REQUEST = "/diagnostics/request"
     const val PATH_DIAGNOSTICS_REPORT = "/diagnostics/report"
+    const val PATH_UPDATE_REQUEST = "/update/request"
+    const val PATH_UPDATE_PROGRESS = "/update/progress"
     const val PATH_STATUS = "/status"
 
     /** DataItem key under [PATH_STATUS] holding the [WatchStatus] JSON. */
@@ -108,3 +112,33 @@ data class WatchStatus(
     val appVersion: String? = null,
     val updatedAt: Long = 0,
 )
+
+/**
+ * Progress of a watch self-update started by the phone. The watch sends several of these for one
+ * request; [stage] is one of [UpdateStage]. Not localized; the phone shows its own texts.
+ */
+@Serializable
+data class UpdateProgress(
+    val requestId: String,
+    val stage: String,
+    /** Version of the release being installed, or of the watch app if up to date. */
+    val version: String? = null,
+    val percent: Int? = null,
+    /** Technical detail for errors (English, no secrets). */
+    val detail: String? = null,
+)
+
+object UpdateStage {
+    const val CHECKING = "CHECKING"
+    const val UP_TO_DATE = "UP_TO_DATE"
+    const val DOWNLOADING = "DOWNLOADING"
+    const val INSTALLING = "INSTALLING"
+    /** Android wants a confirmation: the watch shows a notification to tap. */
+    const val CONFIRM_ON_WATCH = "CONFIRM_ON_WATCH"
+    /** "Install unknown apps" is not allowed for the watch app (set it via the Wi-Fi setup). */
+    const val INSTALLS_NOT_ALLOWED = "INSTALLS_NOT_ALLOWED"
+    /** Confirmation needed, but notifications are not allowed (set them via the Wi-Fi setup). */
+    const val NOTIFICATIONS_NOT_ALLOWED = "NOTIFICATIONS_NOT_ALLOWED"
+    const val DONE = "DONE"
+    const val FAILED = "FAILED"
+}
